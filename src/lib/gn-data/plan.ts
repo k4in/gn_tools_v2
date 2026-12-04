@@ -1,4 +1,4 @@
-import { balanced } from "@/lib/gn-data/plan-template/balanced.ts";
+import { defaultTemplate } from "@/lib/gn-data/plan-template/default.ts";
 import { empty } from "@/lib/gn-data/plan-template/empty.ts";
 
 /** Weiterer Angreifer beim Roid, relativ zum eigenen Angriffsbeginn. */
@@ -154,7 +154,7 @@ export function clonePlanEntries(plan: PlanEntry[]): PlanEntry[] {
   return structuredClone(plan);
 }
 
-export const planTemplates: PlanTemplate[] = [empty, balanced];
+export const planTemplates: PlanTemplate[] = [defaultTemplate, empty];
 
 export const defaults: {
   /** Länge eines Ticks in Minuten (GN: normalerweise 15). */
@@ -175,5 +175,5 @@ export const defaults: {
     kristall: 10500,
   },
   taxes: [],
-  plan: [...balanced.plan],
+  plan: [...defaultTemplate.plan],
 };
