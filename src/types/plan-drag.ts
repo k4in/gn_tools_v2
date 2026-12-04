@@ -7,7 +7,8 @@ export type NewPlanItem =
   | { kind: "attack" }
   | { kind: "catastrophe" }
   | { kind: "trade" }
-  | { kind: "custom" };
+  | { kind: "custom" }
+  | { kind: "gain" };
 
 /** Daten eines Drag-Vorgangs: neuer Eintrag aus der Sidebar oder ein verschobener Timeline-Balken. */
 export type PlanDragData =

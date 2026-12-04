@@ -97,6 +97,8 @@ type EconomyTarget = {
 
 type CustomTarget = {
   kind: "custom";
+  /** Rohstoff-Gewinn statt Ausgabe: gleiche Felder, die Beträge werden gutgeschrieben. */
+  gain?: boolean;
   defaultTick: number;
   defaultLabel: string;
   defaultMet: number;
@@ -286,6 +288,12 @@ export function PlanEntryDialog({
         setLabel(entry.label);
         setMet(Math.max(0, entry.cost.met));
         setKris(Math.max(0, entry.cost.kris));
+        return;
+      }
+      if (entry.kind === "gain") {
+        setLabel(entry.label);
+        setMet(Math.max(0, entry.amount.met));
+        setKris(Math.max(0, entry.amount.kris));
         return;
       }
       if (entry.kind === "trade") {
@@ -564,7 +572,7 @@ export function PlanEntryDialog({
   const title = (() => {
     if (target.kind === "tech") return target.tech.name;
     if (target.kind === "unit" || target.kind === "recon") return target.name;
-    if (target.kind === "custom") return label.trim() || "Custom-Ausgabe";
+    if (target.kind === "custom") return label.trim() || (target.gain ? "Rohstoff-Gewinn" : "Custom-Ausgabe");
     if (target.kind === "trade") {
       return giveAmount > 0 || receiveAmount > 0 ? formatTradePlanLabel(give, giveAmount, receiveAmount) : "Trade";
     }
@@ -786,7 +794,7 @@ export function PlanEntryDialog({
                 id="plan-custom-label"
                 type="text"
                 value={label}
-                placeholder="z.B. Scans, Umzug"
+                placeholder={target.gain ? "z.B. Spende, Event" : "z.B. Scans, Umzug"}
                 onChange={(e) => setLabel(e.target.value)}
               />
             </Field>

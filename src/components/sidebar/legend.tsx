@@ -12,6 +12,7 @@ const TYPES: { type: JobKind; label: string }[] = [
   { type: "catastrophe", label: "Katastrophe" },
   { type: "attack", label: "Angriffsflug" },
   { type: "trade", label: "Trade/Custom" },
+  { type: "gain", label: "Gewinn" },
   { type: "snapshot", label: "Stand" },
 ];
 

@@ -22,8 +22,9 @@ export type DisplayJob = {
 
 function formatCustomCost(cost: { met: number; kris: number }) {
   const parts: string[] = [];
-  if (cost.met > 0) parts.push(`−${formatRes(cost.met)} M`);
-  if (cost.kris > 0) parts.push(`−${formatRes(cost.kris)} K`);
+  // Negative Kosten (Rohstoff-Gewinn) werden als Plus angezeigt.
+  if (cost.met !== 0) parts.push(`${cost.met > 0 ? "−" : "+"}${formatRes(Math.abs(cost.met))} M`);
+  if (cost.kris !== 0) parts.push(`${cost.kris > 0 ? "−" : "+"}${formatRes(Math.abs(cost.kris))} K`);
   return parts.join(" · ");
 }
 
@@ -32,6 +33,7 @@ export function jobTypeClass(type: JobKind) {
   if (type === "research") return "text-fuchsia-500";
   if (type === "unit" || type === "recon") return "text-emerald-400";
   if (type === "custom") return "text-silver-500";
+  if (type === "gain") return "text-lime-400";
   if (type === "trade") return "text-zinc-400";
   if (type === "roid") return "text-blue-400";
   if (type === "catastrophe") return "text-red-400";
@@ -108,11 +110,11 @@ export function collapseEconomyJobs(items: DisplayJob[]): DisplayJob[] {
 }
 
 function withoutCustom(items: DisplayJob[]) {
-  return items.filter((item) => item.type !== "custom" && item.type !== "trade" && item.type !== "snapshot");
+  return items.filter((item) => item.type !== "custom" && item.type !== "gain" && item.type !== "trade" && item.type !== "snapshot");
 }
 
 function onlyCustom(items: DisplayJob[]) {
-  return items.filter((item) => item.type === "custom" || item.type === "trade" || item.type === "snapshot");
+  return items.filter((item) => item.type === "custom" || item.type === "gain" || item.type === "trade" || item.type === "snapshot");
 }
 
 export function ExtraEvents({ customs, tick }: { customs: NamedJob[]; tick: TickSnapshot }) {
@@ -172,7 +174,7 @@ export function JobList({ items }: { items: DisplayJob[] }) {
   return (
     <span className="inline">
       {collapsed.map((item, i) => {
-        const customCost = item.type === "custom" && item.cost ? formatCustomCost(item.cost) : "";
+        const customCost = (item.type === "custom" || item.type === "gain") && item.cost ? formatCustomCost(item.cost) : "";
         const extra = customCost || item.suffix;
         return (
           <span key={`${item.name}-${i}`}>

@@ -35,6 +35,13 @@ export const planEntryValidator = v.union(
   }),
   v.object({
     id: v.string(),
+    kind: v.literal("gain"),
+    startTick: v.number(),
+    label: v.string(),
+    amount: v.object({ met: v.number(), kris: v.number() }),
+  }),
+  v.object({
+    id: v.string(),
     kind: v.literal("trade"),
     startTick: v.number(),
     give: v.union(v.literal("met"), v.literal("kris")),

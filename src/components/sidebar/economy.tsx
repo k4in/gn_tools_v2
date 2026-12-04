@@ -14,6 +14,7 @@ export type EconomyProps = {
   onAddCatastrophe: () => void;
   onAddAttack: () => void;
   onAddCustom: () => void;
+  onAddGain: () => void;
   onAddTrade: () => void;
 };
 
@@ -28,6 +29,7 @@ export function Economy({
   onAddCatastrophe,
   onAddAttack,
   onAddCustom,
+  onAddGain,
   onAddTrade,
 }: EconomyProps) {
   const economyBlocked = !ignoreMissingDeps && !hasObservatorium && !hasExtraktorTech;
@@ -92,6 +94,13 @@ export function Economy({
             titleClassName={jobTypeClass("custom")}
             title="Custom-Ausgabe"
             meta="Beliebige Kosten mit eigenem Label"
+          />
+          <SidebarRow
+            onClick={onAddGain}
+            drag={{ item: { kind: "gain" }, label: "Rohstoff-Gewinn" }}
+            titleClassName={jobTypeClass("gain")}
+            title="Rohstoff-Gewinn"
+            meta="Rohstoffe gratis gutschreiben"
           />
         </ul>
       </div>

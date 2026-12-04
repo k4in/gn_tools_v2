@@ -21,7 +21,7 @@ type MobilePlannerProps = {
 };
 
 function isPlayableJob(job: Pick<Job, "type">) {
-  return job.type !== "custom" && job.type !== "trade" && job.type !== "snapshot";
+  return job.type !== "custom" && job.type !== "gain" && job.type !== "trade" && job.type !== "snapshot";
 }
 
 /** Reduzierter Planer fürs Handy: nur nächste Aktion und kompakter Auftragsplan des aktiven Plans. */

@@ -106,6 +106,14 @@ function sanitizePlanEntry(raw: unknown): StoredPlanEntry | null {
       if (!label || met === null || kris === null) return null;
       return { id, kind: "custom", startTick, label, cost: { met, kris } };
     }
+    case "gain": {
+      const label = nonEmptyString(o.label);
+      const amount = o.amount && typeof o.amount === "object" ? (o.amount as Record<string, unknown>) : null;
+      const met = nonNegativeInt(amount?.met);
+      const kris = nonNegativeInt(amount?.kris);
+      if (!label || met === null || kris === null) return null;
+      return { id, kind: "gain", startTick, label, amount: { met, kris } };
+    }
     case "trade": {
       const giveAmount = nonNegativeInt(o.giveAmount);
       const receiveAmount = nonNegativeInt(o.receiveAmount);

@@ -336,11 +336,16 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
     setDialogOpen(true);
   }
 
-  function openAddCustom(tick?: number) {
+  function openAddGain(tick?: number) {
+    openAddCustom(tick, true);
+  }
+
+  function openAddCustom(tick?: number, gain = false) {
     setDialogMode("add");
     setEditingEntry(null);
     setDialogTarget({
       kind: "custom",
+      gain,
       defaultTick: tick ?? defaultAddTick(inspectTick, currentTick),
       defaultLabel: "",
       defaultMet: 0,
@@ -531,6 +536,15 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
         defaultMet: entry.cost.met,
         defaultKris: entry.cost.kris,
       });
+    } else if (entry.kind === "gain") {
+      setDialogTarget({
+        kind: "custom",
+        gain: true,
+        defaultTick: entry.startTick,
+        defaultLabel: entry.label,
+        defaultMet: entry.amount.met,
+        defaultKris: entry.amount.kris,
+      });
     } else if (entry.kind === "trade") {
       setDialogTarget({
         kind: "trade",
@@ -611,6 +625,9 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
         return;
       case "custom":
         openAddCustom(tick);
+        return;
+      case "gain":
+        openAddGain(tick);
     }
   }
 
@@ -697,6 +714,17 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
               cost: {
                 met: Math.max(0, values.cost?.met ?? e.cost.met),
                 kris: Math.max(0, values.cost?.kris ?? e.cost.kris),
+              },
+            };
+          }
+          if (e.kind === "gain") {
+            return {
+              ...e,
+              startTick: values.startTick,
+              label: (values.label ?? e.label).trim() || e.label,
+              amount: {
+                met: Math.max(0, values.cost?.met ?? e.amount.met),
+                kris: Math.max(0, values.cost?.kris ?? e.amount.kris),
               },
             };
           }
@@ -813,6 +841,23 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
         asteroids,
         extractorsMet,
         extractorsKris,
+      };
+      updateCurrentPlan((plan) => [...plan, entry]);
+      return;
+    }
+
+    if (dialogTarget.kind === "custom" && dialogTarget.gain) {
+      const label = (values.label ?? "").trim();
+      if (!label) return;
+      const entry: PlanEntry = {
+        id: newPlanEntryId("gain"),
+        kind: "gain",
+        startTick: values.startTick,
+        label,
+        amount: {
+          met: Math.max(0, values.cost?.met ?? 0),
+          kris: Math.max(0, values.cost?.kris ?? 0),
+        },
       };
       updateCurrentPlan((plan) => [...plan, entry]);
       return;
@@ -985,7 +1030,8 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
               onAddEconomy={openAddEconomy}
               onAddCatastrophe={openAddCatastrophe}
               onAddAttack={openAddAttack}
-              onAddCustom={openAddCustom}
+              onAddCustom={() => openAddCustom()}
+              onAddGain={() => openAddGain()}
               onAddTrade={openAddTrade}
               hasInterstellarerHandel={hasInterstellarerHandel}
               ignoreMissingDeps={startCfg.ignore_non_tech_deps}

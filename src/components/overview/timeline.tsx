@@ -149,6 +149,7 @@ function barClass(job: Job) {
     job.type === "attack" && "bg-zinc-900 text-zinc-300",
     job.type === "snapshot" && "bg-foreground/10 text-foreground",
     job.type === "custom" && "bg-silver-500/20 text-silver-500",
+    job.type === "gain" && "bg-lime-500/20 text-lime-400",
     job.type === "trade" && "bg-zinc-500/20 text-zinc-400",
     job.blocked || job.underfunded
       ? "ring-2 ring-destructive"
@@ -163,6 +164,7 @@ function barClass(job: Job) {
           job.type === "attack" && "ring-blue-500",
           job.type === "snapshot" && "ring-0 outline-1 -outline-offset-1 outline-foreground/50 outline-dashed",
           job.type === "custom" && "ring-silver-500/40",
+          job.type === "gain" && "ring-lime-500/40",
           job.type === "trade" && "ring-zinc-500/40"
         ),
     // Sofort-Einträge: linke Kante markiert den Tick.

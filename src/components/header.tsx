@@ -52,7 +52,7 @@ export function Header({ now, currentTick, startCfg, plan, nextAction, settings,
   const extractorJob = plan?.steps.find((s) => s.name === "Extraktor");
   const extractorTick = extractorJob?.endTick;
   function isPlayableJob(job: { type: string }) {
-    return job.type !== "custom" && job.type !== "trade" && job.type !== "snapshot";
+    return job.type !== "custom" && job.type !== "gain" && job.type !== "trade" && job.type !== "snapshot";
   }
   const nextJobs = nextAction?.started.filter(isPlayableJob) ?? [];
   const followingAction =

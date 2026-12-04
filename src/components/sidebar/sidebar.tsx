@@ -25,6 +25,7 @@ export type SidebarProps = {
   onAddCatastrophe: () => void;
   onAddAttack: () => void;
   onAddCustom: () => void;
+  onAddGain: () => void;
   onAddTrade: () => void;
   hasInterstellarerHandel: boolean;
   /** Quereinstieg: Einheiten und Wirtschaft ohne „Voraussetzung fehlt“-Markierung. */
@@ -50,6 +51,7 @@ export function Sidebar({
   onAddCatastrophe,
   onAddAttack,
   onAddCustom,
+  onAddGain,
   onAddTrade,
   hasInterstellarerHandel,
   ignoreMissingDeps = false,
@@ -92,6 +94,7 @@ export function Sidebar({
             onAddCatastrophe={onAddCatastrophe}
             onAddAttack={onAddAttack}
             onAddCustom={onAddCustom}
+            onAddGain={onAddGain}
             onAddTrade={onAddTrade}
           />
         </TabsContent>

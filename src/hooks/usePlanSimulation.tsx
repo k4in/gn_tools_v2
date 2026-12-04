@@ -25,7 +25,7 @@ export function usePlanSimulation(stored: StoredPlan) {
 
   const nextAction = useMemo(() => {
     const ticks = actionTicks.filter((t) =>
-      t.started.some((job) => job.type !== "custom" && job.type !== "trade" && job.type !== "snapshot")
+      t.started.some((job) => job.type !== "custom" && job.type !== "gain" && job.type !== "trade" && job.type !== "snapshot")
     );
     return ticks.find((t) => t.tick >= currentTick) ?? null;
   }, [actionTicks, currentTick]);

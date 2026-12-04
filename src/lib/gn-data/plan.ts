@@ -41,6 +41,14 @@ export type PlanEntry =
       label: string;
       cost: { met: number; kris: number };
     }
+  /** Rohstoffe gutschreiben mit Label (instant, kostenlos). */
+  | {
+      id: string;
+      kind: "gain";
+      startTick: number;
+      label: string;
+      amount: { met: number; kris: number };
+    }
   /** Rohstoffe tauschen (Interstellarer Handel, instant). */
   | {
       id: string;

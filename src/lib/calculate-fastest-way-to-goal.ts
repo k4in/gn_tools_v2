@@ -1,17 +1,10 @@
 import { getExtractorCost, getExtractorYield, getRequiredAsteroidAmount } from "@/lib/gn-data/extractor.ts";
 import { defaults, type PlanEntry, type RoidMulti } from "@/lib/gn-data/plan.ts";
 import { evaluateQuests, type QuestDef, type QuestReward } from "@/lib/gn-data/quests.ts";
-import { withUnitBuildBug } from "@/lib/gn-data/build-time-bug.ts";
-import { defenses as baseDefenses, type Defense } from "@/lib/gn-data/defense.ts";
-import { ships as baseShips, type Ship } from "@/lib/gn-data/ships.ts";
+import { defenses, type Defense } from "@/lib/gn-data/defense.ts";
+import { ships, type Ship } from "@/lib/gn-data/ships.ts";
 import { techtree, type TechTreeEntry } from "@/lib/gn-data/techtree.ts";
-import { utilities as baseUtilities, type Utility } from "@/lib/gn-data/utility.ts";
-
-// Spiel-Bug: Einheiten und Scan-Items bauen 1 Tick länger (siehe build-time-bug.ts).
-// Asteroiden sind sofort da und bleiben ausgenommen.
-const ships = baseShips.map(withUnitBuildBug);
-const defenses = baseDefenses.map(withUnitBuildBug);
-const utilities = baseUtilities.map((u) => (u.name === "Asteroid" ? u : withUnitBuildBug(u)));
+import { utilities, type Utility } from "@/lib/gn-data/utility.ts";
 
 /** @deprecated use startCfg.tick_minutes / defaults.tick_minutes */
 export const TICK_MINUTES = defaults.tick_minutes;
@@ -136,7 +129,7 @@ function maxTicksOf(startCfg: StartConfig) {
 export type Res = { met: number; kris: number };
 
 export type JobKind =
-  TechTreeEntry["type"] | "economy" | "unit" | "recon" | "custom" | "roid" | "catastrophe" | "attack" | "trade" | "snapshot";
+  TechTreeEntry["type"] | "economy" | "unit" | "recon" | "custom" | "gain" | "roid" | "catastrophe" | "attack" | "trade" | "snapshot";
 
 export type Job = {
   name: string;
@@ -451,6 +444,8 @@ export function formatPlanEntryLabel(entry: PlanEntry): string {
       return formatAsteroidLabel(entry.count);
     case "custom":
       return entry.label.trim() || "Custom";
+    case "gain":
+      return entry.label.trim() || "Rohstoff-Gewinn";
     case "trade":
       return formatTradePlanLabel(entry.give, entry.giveAmount, entry.receiveAmount);
     case "roid":
@@ -972,6 +967,8 @@ type PendingEconomy = {
 
 type PendingCustom = {
   entryId: string;
+  /** `gain`: Rohstoffe werden gutgeschrieben, `cost` ist dann negativ. */
+  type: "custom" | "gain";
   label: string;
   cost: Res;
   desiredTick: number;
@@ -1152,9 +1149,22 @@ function runSimulation(
         remainingExtractorsKris: 0,
         desiredTick: e.startTick,
       });
+    } else if (e.kind === "gain") {
+      pendingCustom.push({
+        entryId: e.id,
+        type: "gain",
+        label: e.label.trim() || "Rohstoff-Gewinn",
+        cost: {
+          met: -Math.max(0, e.amount.met),
+          kris: -Math.max(0, e.amount.kris),
+        },
+        desiredTick: e.startTick,
+        done: false,
+      });
     } else if (e.kind === "custom") {
       pendingCustom.push({
         entryId: e.id,
+        type: "custom",
         label: e.label.trim() || "Custom",
         cost: {
           met: Math.max(0, e.cost.met),
@@ -1256,7 +1266,8 @@ function runSimulation(
         const pending = pendingTradeById.get(entry.id);
         return !pending || pending.done;
       }
-      case "custom": {
+      case "custom":
+      case "gain": {
         const pending = pendingCustomById.get(entry.id);
         return !pending || pending.done;
       }
@@ -1627,7 +1638,8 @@ function runSimulation(
         continue;
       }
 
-      if (entry.kind === "custom") {
+      // Gewinn läuft wie eine Ausgabe mit negativen Kosten.
+      if (entry.kind === "custom" || entry.kind === "gain") {
         const pending = pendingCustomById.get(entry.id);
         if (!pending || pending.done) continue;
         if (tick < pending.desiredTick) continue;
@@ -1637,7 +1649,7 @@ function runSimulation(
         spent = addRes(spent, pending.cost);
         const job: Job = {
           name: pending.label,
-          type: "custom",
+          type: pending.type,
           startTick: tick,
           endTick: tick,
           cost: pending.cost,
@@ -1647,14 +1659,14 @@ function runSimulation(
         steps.push(job);
         startedJobs.push({
           name: pending.label,
-          type: "custom",
+          type: pending.type,
           planEntryId: entry.id,
           cost: pending.cost,
           underfunded: job.underfunded,
         });
         finishedJobs.push({
           name: pending.label,
-          type: "custom",
+          type: pending.type,
           planEntryId: entry.id,
           cost: pending.cost,
         });
@@ -1983,15 +1995,8 @@ function runSimulation(
     noteFinishedRecon(finishedJobs);
     noteFinishedUnits(finishedJobs);
 
-    // Mines produce from the tick after finish. Koloniezentrum is the exception:
-    // it already yields on the finish tick (21:30 done → 21:30 resources).
-    const producing = new Set(
-      [...completed].filter((n) => {
-        const at = completedAt.get(n) ?? 0;
-        return n === "Koloniezentrum" ? at <= t : at < t;
-      })
-    );
-    const mineIncome = incomeFrom(producing);
+    // Mines (incl. Koloniezentrum) already yield on the finish tick (21:30 done → 21:30 resources).
+    const mineIncome = incomeFrom(completed);
     const extIncome = slottedStats().income;
     const income = taxedIncome(
       {
