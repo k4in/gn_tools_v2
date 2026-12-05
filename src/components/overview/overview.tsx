@@ -1,19 +1,32 @@
+// React
 import { useMemo, useState } from "react";
+
+// Packages
+import { CircleDot, Crosshair, Link2, Unlink } from "lucide-react";
+
+// Types
+import { type PlanEntry } from "@/lib/gn-data/plan.ts";
+
+// Lib/Utils
+import { type ExtractorSlotShortage, type Job, type TaxSegment, type TickSnapshot } from "@/lib/calculate-fastest-way-to-goal.ts";
+import { historyRangeStart, type HistoryWindow } from "@/lib/history-window.ts";
+
+// Shadcn components
+import { Button } from "@/components/shadcn/button.tsx";
+import { Separator } from "@/components/shadcn/separator.tsx";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/shadcn/tabs.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/shadcn/tooltip.tsx";
+
+// Components
 import { ExportPlanDialog } from "@/components/export-plan-dialog.tsx";
 import { ImportPlanDialog } from "@/components/import-plan-dialog.tsx";
-import { ResetPlanDialog, type ResetPlanSource } from "@/components/reset-plan-dialog.tsx";
-import { QuestsDialog } from "@/components/quests-dialog.tsx";
-import { TaxesDialog } from "@/components/taxes-dialog.tsx";
 import { ActionPlan } from "@/components/overview/actionplan.tsx";
 import { Protocol } from "@/components/overview/protocol.tsx";
 import { Timeline, type TimelineProps } from "@/components/overview/timeline.tsx";
-import { CircleDot, Crosshair, Link2, Unlink } from "lucide-react";
-import { Button } from "@/components/shadcn/button.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/shadcn/tooltip.tsx";
-import { Separator } from "@/components/shadcn/separator.tsx";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/shadcn/tabs.tsx";
-import { type ExtractorSlotShortage, type Job, type TaxSegment, type TickSnapshot } from "@/lib/calculate-fastest-way-to-goal.ts";
-import { historyRangeStart, type HistoryWindow } from "@/lib/history-window.ts";
+import { QuestsDialog } from "@/components/quests-dialog.tsx";
+import { ResetPlanDialog, type ResetPlanSource } from "@/components/reset-plan-dialog.tsx";
+import { ShiftPlanDialog } from "@/components/shift-plan-dialog.tsx";
+import { TaxesDialog } from "@/components/taxes-dialog.tsx";
 
 type OverviewTab = "compact" | "detailed";
 
@@ -35,6 +48,10 @@ export type OverviewProps = {
   onResetPlan?: (sourceId: string) => void;
   taxes?: TaxSegment[];
   onAddSnapshot?: () => void;
+  /** Aktueller Plan, für die Vorschau beim Verschieben. */
+  plan?: PlanEntry[];
+  /** Verschiebt alle Einträge ab `fromTick` um `by` Ticks. */
+  onShiftPlan?: (fromTick: number, by: number) => void;
   /** Quereinstieg: fehlende Voraussetzungen bei Einheiten und Wirtschaft ignorieren. */
   ignoreNonTechDeps?: boolean;
   onIgnoreNonTechDepsChange?: (next: boolean) => void;
@@ -64,6 +81,8 @@ export function Overview({
   onResetPlan,
   taxes = [],
   onAddSnapshot,
+  plan,
+  onShiftPlan,
   ignoreNonTechDeps = false,
   onIgnoreNonTechDepsChange,
   onApplyTaxes,
@@ -106,6 +125,7 @@ export function Overview({
                 Stand setzen
               </Button>
             )}
+            {plan && onShiftPlan && <ShiftPlanDialog plan={plan} currentTick={currentTick} onShift={onShiftPlan} />}
             {onIgnoreNonTechDepsChange && (
               <Tooltip>
                 <TooltipTrigger

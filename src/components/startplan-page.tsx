@@ -53,6 +53,7 @@ import {
   type StoredPlan,
 } from "@/lib/utils/plan-data.ts";
 import { planResetPatch, planResetSources } from "@/lib/utils/plan-reset.ts";
+import { shiftPlanEntries } from "@/lib/utils/shift-plan-entries.ts";
 
 // Hooks
 import { useMediaQuery } from "@/hooks/useMediaQuery.tsx";
@@ -1055,6 +1056,8 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
               onResetPlan={resetPlan}
               taxes={startCfg.taxes}
               onAddSnapshot={openAddSnapshot}
+              plan={startCfg.plan}
+              onShiftPlan={(fromTick, by) => updateCurrentPlan((plan) => shiftPlanEntries(plan, fromTick, by))}
               ignoreNonTechDeps={startCfg.ignore_non_tech_deps}
               onIgnoreNonTechDepsChange={(ignoreNonTechDeps) => savePlan({ ignoreNonTechDeps })}
               onApplyTaxes={(taxes) => savePlan({ taxes })}
