@@ -1995,8 +1995,15 @@ function runSimulation(
     noteFinishedRecon(finishedJobs);
     noteFinishedUnits(finishedJobs);
 
-    // Mines (incl. Koloniezentrum) already yield on the finish tick (21:30 done → 21:30 resources).
-    const mineIncome = incomeFrom(completed);
+    // Mines produce from the tick after finish. Koloniezentrum is the exception:
+    // it already yields on the finish tick (21:30 done → 21:30 resources).
+    const producing = new Set(
+      [...completed].filter((n) => {
+        const at = completedAt.get(n) ?? 0;
+        return n === "Koloniezentrum" ? at <= t : at < t;
+      })
+    );
+    const mineIncome = incomeFrom(producing);
     const extIncome = slottedStats().income;
     const income = taxedIncome(
       {
