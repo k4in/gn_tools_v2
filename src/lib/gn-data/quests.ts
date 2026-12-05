@@ -25,6 +25,8 @@ export type QuestDef = {
   description: string;
   reward: QuestReward;
   isComplete: (ctx: QuestContext) => boolean;
+  /** Deaktiviert: bleibt definiert, zählt aber weder in der Simulation noch in der Quest-Übersicht. */
+  disabled?: boolean;
 };
 
 export function hasAll(completed: ReadonlySet<string>, names: string[]) {
@@ -73,7 +75,10 @@ export const QUESTS: QuestDef[] = [
   ),
   resQuest("extraktor-research", "Extraktor", "Extraktor erforschen", 10000, 10000, (ctx) => ctx.completed.has("Extraktor")),
   resQuest("raumstation", "Raumstation", "Raumstation bauen", 12000, 5000, (ctx) => ctx.completed.has("Raumstation")),
-  resQuest("sektorscan", "Sektorscan", "Sektorscan erforschen", 10000, 20000, (ctx) => ctx.completed.has("Sektorscan")),
+  {
+    ...resQuest("sektorscan", "Sektorscan", "Sektorscan erforschen", 10000, 20000, (ctx) => ctx.completed.has("Sektorscan")),
+    disabled: true,
+  },
   resQuest(
     "einheiten-oder-geschuetzscan",
     "Einheiten- oder Geschützscan",
@@ -82,14 +87,17 @@ export const QUESTS: QuestDef[] = [
     20000,
     (ctx) => hasAny(ctx.completed, ["Einheitenscan", "Geschützscan"])
   ),
-  resQuest(
-    "first-scanverstaerker",
-    "Erster Scanverstärker",
-    "Mindestens 1 Scanverstärker bauen",
-    10000,
-    25000,
-    (ctx) => ctx.scanverstaerker >= 1
-  ),
+  {
+    ...resQuest(
+      "first-scanverstaerker",
+      "Erster Scanverstärker",
+      "Mindestens 1 Scanverstärker bauen",
+      10000,
+      25000,
+      (ctx) => ctx.scanverstaerker >= 1
+    ),
+    disabled: true,
+  },
   {
     id: "asteroid-met-extractors",
     label: "+10 K-Exen",
@@ -110,9 +118,12 @@ export const QUESTS: QuestDef[] = [
   resQuest("cancri-100", "100 Cancri", "100 Cancri bauen", 50000, 75000, (ctx) => ctx.cancri >= 100),
 ];
 
+/** Quests, die im Planer zählen (ohne deaktivierte). */
+export const ACTIVE_QUESTS: QuestDef[] = QUESTS.filter((q) => !q.disabled);
+
 /** Noch nicht beanspruchte Quests, die jetzt erfüllt sind. */
 export function evaluateQuests(ctx: QuestContext, claimed: ReadonlySet<string>): QuestDef[] {
-  return QUESTS.filter((q) => !claimed.has(q.id) && q.isComplete(ctx));
+  return ACTIVE_QUESTS.filter((q) => !claimed.has(q.id) && q.isComplete(ctx));
 }
 
 export function formatQuestReward(reward: QuestReward): string {

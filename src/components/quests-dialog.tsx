@@ -4,7 +4,7 @@ import { Button } from "@/components/shadcn/button.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/shadcn/dialog.tsx";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/shadcn/table.tsx";
 import { type TickSnapshot } from "@/lib/calculate-fastest-way-to-goal.ts";
-import { formatQuestReward, QUESTS } from "@/lib/gn-data/quests.ts";
+import { formatQuestReward, ACTIVE_QUESTS } from "@/lib/gn-data/quests.ts";
 import { cn } from "@/lib/utils/cn.ts";
 
 export type QuestsDialogProps = {
@@ -52,7 +52,7 @@ export function QuestsDialog({ ticks, currentTick }: QuestsDialogProps) {
     return map;
   }, [ticks]);
 
-  const rows = QUESTS.map((quest) => ({ quest, status: questStatus(claimedAt.get(quest.id), currentTick) }));
+  const rows = ACTIVE_QUESTS.map((quest) => ({ quest, status: questStatus(claimedAt.get(quest.id), currentTick) }));
   const doneCount = rows.filter((row) => row.status.kind === "done").length;
 
   return (
@@ -61,7 +61,7 @@ export function QuestsDialog({ ticks, currentTick }: QuestsDialogProps) {
         <ScrollText data-icon="inline-start" />
         Quests
         <span className="font-normal text-muted-foreground tabular-nums">
-          {doneCount}/{QUESTS.length}
+          {doneCount}/{ACTIVE_QUESTS.length}
         </span>
       </DialogTrigger>
       <DialogContent className="sm:max-w-3xl">
