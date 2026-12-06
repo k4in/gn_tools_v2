@@ -1,6 +1,6 @@
 import { getExtractorCost, getExtractorYield, getRequiredAsteroidAmount } from "@/lib/gn-data/extractor.ts";
 import { defaults, type PlanEntry, type RoidMulti } from "@/lib/gn-data/plan.ts";
-import { evaluateQuests, type QuestDef, type QuestReward } from "@/lib/gn-data/quests.ts";
+import { createQuestTracker, type QuestDef, type QuestReward } from "@/lib/gn-data/quests.ts";
 import { defenses, type Defense } from "@/lib/gn-data/defense.ts";
 import { ships, type Ship } from "@/lib/gn-data/ships.ts";
 import { techtree, type TechTreeEntry } from "@/lib/gn-data/techtree.ts";
@@ -1051,7 +1051,7 @@ function runSimulation(
   };
   const completed = new Set<string>();
   const completedAt = new Map<string, number>();
-  const claimedQuests = new Set<string>();
+  const questTracker = createQuestTracker();
   let active: Job[] = [];
   const steps: Job[] = [];
   const ticks: TickSnapshot[] = [];
@@ -1786,7 +1786,6 @@ function runSimulation(
   function applyQuestRewards(quests: QuestDef[]): QuestEvent[] {
     const events: QuestEvent[] = [];
     for (const q of quests) {
-      claimedQuests.add(q.id);
       if (q.reward.kind === "res") {
         res = addRes(res, { met: q.reward.met, kris: q.reward.kris });
       } else if (q.reward.resource === "met") {
@@ -1821,19 +1820,16 @@ function runSimulation(
 
   function claimReadyQuests(tick: number): QuestEvent[] {
     return applyQuestRewards(
-      evaluateQuests(
-        {
-          completed,
-          asteroids,
-          extractorsMet,
-          extractorsKris,
-          scanverstaerker,
-          tick,
-          firstRoidStartTick,
-          cancri,
-        },
-        claimedQuests
-      )
+      questTracker.claimReady({
+        completed,
+        asteroids,
+        extractorsMet,
+        extractorsKris,
+        scanverstaerker,
+        tick,
+        firstRoidStartTick,
+        cancri,
+      })
     );
   }
 

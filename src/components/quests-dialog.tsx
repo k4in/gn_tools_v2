@@ -4,7 +4,7 @@ import { Button } from "@/components/shadcn/button.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/shadcn/dialog.tsx";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/shadcn/table.tsx";
 import { type TickSnapshot } from "@/lib/calculate-fastest-way-to-goal.ts";
-import { formatQuestReward, ACTIVE_QUESTS } from "@/lib/gn-data/quests.ts";
+import { ACTIVE_QUESTS, formatQuestReward, questById, type QuestDef } from "@/lib/gn-data/quests.ts";
 import { cn } from "@/lib/utils/cn.ts";
 
 export type QuestsDialogProps = {
@@ -38,6 +38,12 @@ function StatusCell({ status }: { status: QuestStatus }) {
       </span>
     </span>
   );
+}
+
+/** „Erst nach Quest X“ für Quests mit Voraussetzungen. */
+function requiresLabel(quest: QuestDef): string | null {
+  const titles = (quest.requires ?? []).map((id) => questById(id)?.title ?? id);
+  return titles.length > 0 ? `Erst nach ${titles.map((t) => `„${t}“`).join(" und ")}` : null;
 }
 
 export function QuestsDialog({ ticks, currentTick }: QuestsDialogProps) {
@@ -87,6 +93,7 @@ export function QuestsDialog({ ticks, currentTick }: QuestsDialogProps) {
                   <TableCell className="whitespace-normal">
                     <div className="font-medium">{quest.title}</div>
                     <div className="text-xs text-muted-foreground">{quest.description}</div>
+                    {requiresLabel(quest) ? <div className="text-xs text-amber-500/80">{requiresLabel(quest)}</div> : null}
                   </TableCell>
                   <TableCell className="text-green-500 tabular-nums">{formatQuestReward(quest.reward)}</TableCell>
                   <TableCell>

@@ -24,7 +24,13 @@ export type QuestDef = {
   /** Bedingung in Worten. */
   description: string;
   reward: QuestReward;
-  isComplete: (ctx: QuestContext) => boolean;
+  /**
+   * `baseline` ist der Stand, als die Quest aktiv wurde. Zählen nur Fortschritte danach (z. B. neu
+   * gebaute Einheiten), vergleicht die Bedingung mit ihm; sonst zählt auch, was vorher schon da war.
+   */
+  isComplete: (ctx: QuestContext, baseline: QuestContext) => boolean;
+  /** Quests (ids), die erst abgeschlossen sein müssen, bevor diese Quest aktiv wird. */
+  requires?: string[];
   /** Deaktiviert: bleibt definiert, zählt aber weder in der Simulation noch in der Quest-Übersicht. */
   disabled?: boolean;
 };
@@ -44,14 +50,7 @@ function resLabel(met: number, kris: number): string {
   return parts.join(", ");
 }
 
-function resQuest(
-  id: string,
-  title: string,
-  description: string,
-  met: number,
-  kris: number,
-  isComplete: (ctx: QuestContext) => boolean
-): QuestDef {
+function resQuest(id: string, title: string, description: string, met: number, kris: number, isComplete: QuestDef["isComplete"]): QuestDef {
   return {
     id,
     label: resLabel(met, kris),
@@ -75,9 +74,10 @@ export const QUESTS: QuestDef[] = [
   ),
   resQuest("extraktor-research", "Extraktor", "Extraktor erforschen", 10000, 10000, (ctx) => ctx.completed.has("Extraktor")),
   resQuest("raumstation", "Raumstation", "Raumstation bauen", 12000, 5000, (ctx) => ctx.completed.has("Raumstation")),
+  // Erst nach „Erster Scanverstärker“ aktiv; schon vorher erforscht zählt sofort beim Freischalten.
   {
     ...resQuest("sektorscan", "Sektorscan", "Sektorscan erforschen", 10000, 20000, (ctx) => ctx.completed.has("Sektorscan")),
-    disabled: true,
+    requires: ["first-scanverstaerker"],
   },
   resQuest(
     "einheiten-oder-geschuetzscan",
@@ -87,6 +87,7 @@ export const QUESTS: QuestDef[] = [
     20000,
     (ctx) => hasAny(ctx.completed, ["Einheitenscan", "Geschützscan"])
   ),
+  // Erst nach „Extraktor“ aktiv; nur Scanverstärker, die danach fertig werden, zählen.
   {
     ...resQuest(
       "first-scanverstaerker",
@@ -94,9 +95,9 @@ export const QUESTS: QuestDef[] = [
       "Mindestens 1 Scanverstärker bauen",
       10000,
       25000,
-      (ctx) => ctx.scanverstaerker >= 1
+      (ctx, baseline) => ctx.scanverstaerker - baseline.scanverstaerker >= 1
     ),
-    disabled: true,
+    requires: ["extraktor-research"],
   },
   {
     id: "asteroid-met-extractors",
@@ -121,9 +122,42 @@ export const QUESTS: QuestDef[] = [
 /** Quests, die im Planer zählen (ohne deaktivierte). */
 export const ACTIVE_QUESTS: QuestDef[] = QUESTS.filter((q) => !q.disabled);
 
-/** Noch nicht beanspruchte Quests, die jetzt erfüllt sind. */
-export function evaluateQuests(ctx: QuestContext, claimed: ReadonlySet<string>): QuestDef[] {
-  return ACTIVE_QUESTS.filter((q) => !claimed.has(q.id) && q.isComplete(ctx));
+export function questById(id: string): QuestDef | undefined {
+  return QUESTS.find((q) => q.id === id);
+}
+
+/**
+ * Verfolgt über eine Simulation, welche Quests aktiv und abgeschlossen sind. Eine Quest wird aktiv,
+ * sobald alle `requires` abgeschlossen sind; dabei merkt sie sich den Stand als `baseline`.
+ */
+export function createQuestTracker() {
+  const claimed = new Set<string>();
+  const baselines = new Map<string, QuestContext>();
+
+  /** Quests, die jetzt erfüllt sind; auch solche, die erst durch eine Quest im selben Aufruf aktiv wurden. */
+  function claimReady(ctx: QuestContext): QuestDef[] {
+    const ready: QuestDef[] = [];
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const quest of ACTIVE_QUESTS) {
+        if (claimed.has(quest.id)) continue;
+        let baseline = baselines.get(quest.id);
+        if (!baseline) {
+          if (!(quest.requires ?? []).every((id) => claimed.has(id))) continue;
+          baseline = { ...ctx, completed: new Set(ctx.completed) };
+          baselines.set(quest.id, baseline);
+        }
+        if (!quest.isComplete(ctx, baseline)) continue;
+        claimed.add(quest.id);
+        ready.push(quest);
+        changed = true;
+      }
+    }
+    return ready;
+  }
+
+  return { claimReady };
 }
 
 export function formatQuestReward(reward: QuestReward): string {
