@@ -1,6 +1,6 @@
 import { type ComponentType } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { CalendarClock, ChartColumn, Radar, Swords } from "lucide-react";
+import { CalendarClock, ChartColumn, NotebookPen, Radar, Swords } from "lucide-react";
 import { AccountDialog } from "@/components/auth/account-dialog.tsx";
 import { InfoDialog } from "@/components/info-dialog.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/shadcn/tooltip.tsx";
@@ -17,6 +17,7 @@ const TOOLS: RailTool[] = [
   { label: "Scan-Auswertung", icon: Radar, to: "/scan" },
   { label: "Lohnt sich der Angriff?", icon: Swords, to: "/angriff" },
   { label: "Kampfwerte-Matrix", icon: ChartColumn, to: "/kampfwerte" },
+  { label: "Notizen", icon: NotebookPen, to: "/notizen" },
 ];
 
 const ITEM_CLASS =

@@ -11,6 +11,7 @@
 import type * as lib_planChecks from "../lib/planChecks.js";
 import type * as lib_userKey from "../lib/userKey.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as notes from "../notes.js";
 import type * as plans from "../plans.js";
 import type * as users from "../users.js";
 
@@ -25,6 +26,7 @@ const fullApi: ApiFromModules<{
   "lib/planChecks": typeof lib_planChecks;
   "lib/userKey": typeof lib_userKey;
   "lib/validators": typeof lib_validators;
+  notes: typeof notes;
   plans: typeof plans;
   users: typeof users;
 }> = anyApi as any;

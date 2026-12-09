@@ -17,4 +17,9 @@ export default defineSchema({
     slot: planSlotValidator,
     ...planFields,
   }).index("by_user_slot", ["userId", "slot"]),
+  /** Freitext-Notiz, eine pro Nutzer. */
+  notes: defineTable({
+    userId: v.id("users"),
+    text: v.string(),
+  }).index("by_user", ["userId"]),
 });

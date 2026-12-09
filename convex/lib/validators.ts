@@ -126,3 +126,6 @@ export const DEFAULT_PLAN_SETTINGS: Infer<typeof planSettingsValidator> = {
   tickMinutes: 15,
   historyWindow: "recent",
 };
+
+/** Obergrenze für die Notiz eines Nutzers, deutlich unter dem 1-MB-Limit eines Convex-Dokuments. */
+export const NOTE_MAX_LENGTH = 100_000;

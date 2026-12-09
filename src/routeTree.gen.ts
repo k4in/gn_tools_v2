@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AngriffRouteImport } from './routes/angriff'
 import { Route as KampfwerteRouteImport } from './routes/kampfwerte'
+import { Route as NotizenRouteImport } from './routes/notizen'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as ScanIndexRouteImport } from './routes/scan/index'
 import { Route as ScanNewsRouteImport } from './routes/scan/news'
@@ -30,6 +31,11 @@ const AngriffRoute = AngriffRouteImport.update({
 const KampfwerteRoute = KampfwerteRouteImport.update({
   id: '/kampfwerte',
   path: '/kampfwerte',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotizenRoute = NotizenRouteImport.update({
+  id: '/notizen',
+  path: '/notizen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScanRoute = ScanRouteImport.update({
@@ -57,6 +63,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/angriff': typeof AngriffRoute
   '/kampfwerte': typeof KampfwerteRoute
+  '/notizen': typeof NotizenRoute
   '/scan': typeof ScanRouteWithChildren
   '/scan/news': typeof ScanNewsRoute
   '/scan/sektor': typeof ScanSektorRoute
@@ -66,6 +73,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/angriff': typeof AngriffRoute
   '/kampfwerte': typeof KampfwerteRoute
+  '/notizen': typeof NotizenRoute
   '/scan/news': typeof ScanNewsRoute
   '/scan/sektor': typeof ScanSektorRoute
   '/scan': typeof ScanIndexRoute
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/angriff': typeof AngriffRoute
   '/kampfwerte': typeof KampfwerteRoute
+  '/notizen': typeof NotizenRoute
   '/scan': typeof ScanRouteWithChildren
   '/scan/news': typeof ScanNewsRoute
   '/scan/sektor': typeof ScanSektorRoute
@@ -86,17 +95,26 @@ export interface FileRouteTypes {
     | '/'
     | '/angriff'
     | '/kampfwerte'
+    | '/notizen'
     | '/scan'
     | '/scan/news'
     | '/scan/sektor'
     | '/scan/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/angriff' | '/kampfwerte' | '/scan/news' | '/scan/sektor' | '/scan'
+  to:
+    | '/'
+    | '/angriff'
+    | '/kampfwerte'
+    | '/notizen'
+    | '/scan/news'
+    | '/scan/sektor'
+    | '/scan'
   id:
     | '__root__'
     | '/'
     | '/angriff'
     | '/kampfwerte'
+    | '/notizen'
     | '/scan'
     | '/scan/news'
     | '/scan/sektor'
@@ -107,6 +125,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AngriffRoute: typeof AngriffRoute
   KampfwerteRoute: typeof KampfwerteRoute
+  NotizenRoute: typeof NotizenRoute
   ScanRoute: typeof ScanRouteWithChildren
 }
 
@@ -131,6 +150,13 @@ declare module '@tanstack/react-router' {
       path: '/kampfwerte'
       fullPath: '/kampfwerte'
       preLoaderRoute: typeof KampfwerteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notizen': {
+      id: '/notizen'
+      path: '/notizen'
+      fullPath: '/notizen'
+      preLoaderRoute: typeof NotizenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scan': {
@@ -182,6 +208,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AngriffRoute: AngriffRoute,
   KampfwerteRoute: KampfwerteRoute,
+  NotizenRoute: NotizenRoute,
   ScanRoute: ScanRouteWithChildren,
 }
 export const routeTree = rootRouteImport
