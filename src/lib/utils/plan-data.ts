@@ -9,7 +9,7 @@ import {
   clampAttackRoidDuration,
   migrateLegacyStartTicks,
   newPlanEntryId,
-  normalizeRoidMulti,
+  normalizeRoidLootOverrides,
   normalizeTaxes,
   type StartConfig,
   type TaxSegment,
@@ -126,7 +126,7 @@ function sanitizePlanEntry(raw: unknown): StoredPlanEntry | null {
       const targetKris = nonNegativeInt(o.targetKris);
       if (targetMet === null || targetKris === null || !isFiniteNumber(o.duration)) return null;
       if (targetMet <= 0 && targetKris <= 0) return null;
-      const multi = normalizeRoidMulti(o.multi);
+      const lootOverrides = normalizeRoidLootOverrides(o.lootOverrides);
       return {
         id,
         kind: "roid",
@@ -134,7 +134,7 @@ function sanitizePlanEntry(raw: unknown): StoredPlanEntry | null {
         targetMet,
         targetKris,
         duration: Math.min(10, Math.max(1, Math.floor(o.duration))),
-        ...(multi ? { multi } : {}),
+        ...(lootOverrides ? { lootOverrides } : {}),
       };
     }
     case "catastrophe": {
@@ -144,7 +144,7 @@ function sanitizePlanEntry(raw: unknown): StoredPlanEntry | null {
     case "attack": {
       if (!isFiniteNumber(o.duration)) return null;
       const duration = clampAttackDuration(o.duration);
-      const multi = normalizeRoidMulti(o.multi);
+      const lootOverrides = normalizeRoidLootOverrides(o.lootOverrides);
       return {
         id,
         kind: "attack",
@@ -154,7 +154,7 @@ function sanitizePlanEntry(raw: unknown): StoredPlanEntry | null {
         // Ziel-Exen sind optional (ältere Angriffsflüge hatten keine).
         targetMet: nonNegativeInt(o.targetMet) ?? 0,
         targetKris: nonNegativeInt(o.targetKris) ?? 0,
-        ...(multi ? { multi } : {}),
+        ...(lootOverrides ? { lootOverrides } : {}),
         ...(o.noReturn === true ? { noReturn: true } : {}),
       };
     }

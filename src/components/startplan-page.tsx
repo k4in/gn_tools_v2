@@ -14,7 +14,7 @@ import { CURRENT_PLAN_VERSION } from "@convex/lib/validators.ts";
 import { type NewPlanItem, type PlanDragData } from "@/types/plan-drag.ts";
 
 // Lib/Utils
-import { type PlanEntry, type PlanSlotId, type RoidMulti } from "@/lib/gn-data/plan.ts";
+import { type PlanEntry, type PlanSlotId, type RoidLootOverride } from "@/lib/gn-data/plan.ts";
 import {
   ASTEROID_COST,
   attackRoidStartTick,
@@ -561,7 +561,7 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
         defaultTargetMet: entry.targetMet,
         defaultTargetKris: entry.targetKris,
         defaultDuration: entry.duration,
-        defaultMulti: entry.multi,
+        defaultLootOverrides: entry.lootOverrides,
         occupiedRoids: occupiedRoids(entry.id),
       });
     } else if (entry.kind === "catastrophe") {
@@ -578,7 +578,7 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
         defaultRoidDuration: clampAttackRoidDuration(entry.roidDuration, entry.duration),
         defaultTargetMet: entry.targetMet,
         defaultTargetKris: entry.targetKris,
-        defaultMulti: entry.multi,
+        defaultLootOverrides: entry.lootOverrides,
         defaultNoReturn: !!entry.noReturn,
         occupiedRoids: occupiedRoids(entry.id),
       });
@@ -681,7 +681,7 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
     targetMet?: number;
     targetKris?: number;
     duration?: number;
-    multi?: RoidMulti;
+    lootOverrides?: RoidLootOverride[];
     noReturn?: boolean;
     roidDuration?: number;
   }) {
@@ -741,12 +741,13 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
           }
           if (e.kind === "roid") {
             return {
-              ...e,
+              id: e.id,
+              kind: "roid",
               startTick: values.startTick,
               targetMet: Math.max(0, values.targetMet ?? e.targetMet),
               targetKris: Math.max(0, values.targetKris ?? e.targetKris),
               duration: Math.min(10, Math.max(1, values.duration ?? e.duration)),
-              multi: values.multi ?? undefined,
+              ...(values.lootOverrides ? { lootOverrides: values.lootOverrides } : {}),
             };
           }
           if (e.kind === "catastrophe") {
@@ -765,7 +766,7 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
               roidDuration: clampAttackRoidDuration(values.roidDuration ?? e.roidDuration, values.duration ?? e.duration),
               targetMet: Math.max(0, values.targetMet ?? e.targetMet),
               targetKris: Math.max(0, values.targetKris ?? e.targetKris),
-              ...(values.multi ? { multi: values.multi } : {}),
+              ...(values.lootOverrides ? { lootOverrides: values.lootOverrides } : {}),
               ...(values.noReturn ? { noReturn: true } : {}),
             };
           }
@@ -910,7 +911,7 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
         targetMet,
         targetKris,
         duration,
-        ...(values.multi ? { multi: values.multi } : {}),
+        ...(values.lootOverrides ? { lootOverrides: values.lootOverrides } : {}),
       };
       updateCurrentPlan((plan) => [...plan, entry]);
       return;
@@ -937,7 +938,7 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
         roidDuration: clampAttackRoidDuration(values.roidDuration, values.duration ?? 5),
         targetMet: Math.max(0, values.targetMet ?? 0),
         targetKris: Math.max(0, values.targetKris ?? 0),
-        ...(values.multi ? { multi: values.multi } : {}),
+        ...(values.lootOverrides ? { lootOverrides: values.lootOverrides } : {}),
         ...(values.noReturn ? { noReturn: true } : {}),
       };
       updateCurrentPlan((plan) => [...plan, entry]);
@@ -1029,11 +1030,11 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
               onAddUnit={openAddUnit}
               onAddRecon={openAddRecon}
               onAddEconomy={openAddEconomy}
-              onAddCatastrophe={openAddCatastrophe}
-              onAddAttack={openAddAttack}
+              onAddCatastrophe={() => openAddCatastrophe()}
+              onAddAttack={() => openAddAttack()}
               onAddCustom={() => openAddCustom()}
               onAddGain={() => openAddGain()}
-              onAddTrade={openAddTrade}
+              onAddTrade={() => openAddTrade()}
               hasInterstellarerHandel={hasInterstellarerHandel}
               ignoreMissingDeps={startCfg.ignore_non_tech_deps}
             />

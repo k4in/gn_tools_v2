@@ -28,3 +28,6 @@ dist-ssr
 
 #temporary entry
 example-scans.md
+
+# Claude Code local config
+.claude/

@@ -2,6 +2,7 @@ import { v, type Infer } from "convex/values";
 
 export const planSlotValidator = v.union(v.literal(1), v.literal(2), v.literal(3));
 
+/** @deprecated Alte Mehrfach-Angreifer-Daten; nur noch erlaubt, damit gespeicherte Pläne gültig bleiben. Der Client ignoriert sie. */
 const roidMultiValidator = v.object({
   ownCleptors: v.number(),
   attackers: v.array(
@@ -11,6 +12,11 @@ const roidMultiValidator = v.object({
       cleptors: v.number(),
     })
   ),
+});
+
+const roidLootOverrideValidator = v.object({
+  met: v.union(v.number(), v.null()),
+  kris: v.union(v.number(), v.null()),
 });
 
 /** Plan-Einträge ohne die Legacy-Formate; die werden beim Import im Client umgewandelt. */
@@ -56,6 +62,7 @@ export const planEntryValidator = v.union(
     targetKris: v.number(),
     duration: v.number(),
     multi: v.optional(roidMultiValidator),
+    lootOverrides: v.optional(v.array(roidLootOverrideValidator)),
   }),
   v.object({ id: v.string(), kind: v.literal("catastrophe"), startTick: v.number(), duration: v.number() }),
   v.object({
@@ -67,6 +74,7 @@ export const planEntryValidator = v.union(
     targetMet: v.number(),
     targetKris: v.number(),
     multi: v.optional(roidMultiValidator),
+    lootOverrides: v.optional(v.array(roidLootOverrideValidator)),
     noReturn: v.optional(v.boolean()),
   }),
   v.object({

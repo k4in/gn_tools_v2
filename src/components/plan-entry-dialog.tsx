@@ -2,10 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 // Packages
-import { ArrowLeftRight, Plus, X } from "lucide-react";
+import { ArrowLeftRight, RotateCcw } from "lucide-react";
 
 // Types
-import { type PlanEntry, type RoidCoAttacker, type RoidMulti } from "@/lib/gn-data/plan.ts";
+import { type PlanEntry, type RoidLootOverride } from "@/lib/gn-data/plan.ts";
 import { type TechTreeEntry } from "@/lib/gn-data/techtree.ts";
 import { type Defense } from "@/lib/gn-data/defense.ts";
 import { type Ship } from "@/lib/gn-data/ships.ts";
@@ -23,6 +23,7 @@ import {
   attackTotalTicks,
   clampAttackRoidDuration,
   computeRoidLoot,
+  trimRoidLootOverrides,
   extractorBatchCost,
   extractorUnitCost,
   CATASTROPHE_DURATION_MAX,
@@ -53,7 +54,6 @@ import { InputGroup, InputGroupInput } from "@/components/shadcn/input-group.tsx
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/shadcn/combobox.tsx";
 
 const ROID_DURATION_ITEMS = Array.from({ length: ROID_DURATION_MAX - ROID_DURATION_MIN + 1 }, (_, i) => String(ROID_DURATION_MIN + i));
-const ROID_DEFAULT_DURATION = 5;
 const CATASTROPHE_DURATION_ITEMS = Array.from({ length: CATASTROPHE_DURATION_MAX - CATASTROPHE_DURATION_MIN + 1 }, (_, i) =>
   String(CATASTROPHE_DURATION_MIN + i)
 );
@@ -126,7 +126,7 @@ type RoidTarget = {
   defaultTargetMet: number;
   defaultTargetKris: number;
   defaultDuration: number;
-  defaultMulti?: RoidMulti;
+  defaultLootOverrides?: RoidLootOverride[];
   occupiedRoids: OccupiedRoid[];
 };
 
@@ -143,7 +143,7 @@ type AttackTarget = {
   defaultRoidDuration: number;
   defaultTargetMet: number;
   defaultTargetKris: number;
-  defaultMulti?: RoidMulti;
+  defaultLootOverrides?: RoidLootOverride[];
   defaultNoReturn: boolean;
   /** Kampffenster anderer Roids (Start = erster Kampftick). */
   occupiedRoids: OccupiedRoid[];
@@ -184,8 +184,8 @@ export type PlanEntryDialogSubmit = {
   targetMet?: number;
   targetKris?: number;
   duration?: number;
-  /** Nur Roid/Angriffsflug: weitere Angreifer; fehlt = alleine. */
-  multi?: RoidMulti;
+  /** Nur Roid/Angriffsflug: manuell angepasste Beute pro Roid-Tick; fehlt = alles automatisch. */
+  lootOverrides?: RoidLootOverride[];
   /** Nur Angriffsflug: kein Rückflug. */
   noReturn?: boolean;
   /** Nur Angriffsflug: Roid-Ticks (die letzten Kampfticks). */
@@ -242,9 +242,7 @@ export function PlanEntryDialog({
   const [targetMet, setTargetMet] = useState(0);
   const [targetKris, setTargetKris] = useState(0);
   const [duration, setDuration] = useState(ROID_DURATION_MIN);
-  const [multiEnabled, setMultiEnabled] = useState(false);
-  const [ownCleptors, setOwnCleptors] = useState(0);
-  const [coAttackers, setCoAttackers] = useState<RoidCoAttacker[]>([]);
+  const [lootOverrides, setLootOverrides] = useState<RoidLootOverride[]>([]);
   const [noReturn, setNoReturn] = useState(false);
   const [attackRoidDuration, setAttackRoidDuration] = useState(ROID_DURATION_MIN);
   /** Ob das Tick-Feld den Start- oder den End-Tick bearbeitet (bleibt zwischen Dialogen erhalten). */
@@ -310,9 +308,7 @@ export function PlanEntryDialog({
         if (entry.kind === "attack") {
           setAttackRoidDuration(clampAttackRoidDuration(entry.roidDuration, entry.duration));
         }
-        setMultiEnabled(!!entry.multi);
-        setOwnCleptors(entry.multi?.ownCleptors ?? 0);
-        setCoAttackers(entry.multi?.attackers.map((a) => ({ ...a })) ?? []);
+        setLootOverrides(entry.lootOverrides?.map((o) => ({ ...o })) ?? []);
         return;
       }
       if (entry.kind === "catastrophe") {
@@ -363,9 +359,7 @@ export function PlanEntryDialog({
       setTargetMet(Math.max(0, target.defaultTargetMet));
       setTargetKris(Math.max(0, target.defaultTargetKris));
       setDuration(Math.min(ROID_DURATION_MAX, Math.max(ROID_DURATION_MIN, target.defaultDuration)));
-      setMultiEnabled(!!target.defaultMulti);
-      setOwnCleptors(target.defaultMulti?.ownCleptors ?? 0);
-      setCoAttackers(target.defaultMulti?.attackers.map((a) => ({ ...a })) ?? []);
+      setLootOverrides(target.defaultLootOverrides?.map((o) => ({ ...o })) ?? []);
     } else {
       setCount(1);
     }
@@ -444,21 +438,20 @@ export function PlanEntryDialog({
     };
   }, [target, liveEconomy, asteroidCount, extractorMetCount, extractorKrisCount]);
 
-  const roidMulti = useMemo<RoidMulti | undefined>(
-    () => ((target?.kind === "roid" || target?.kind === "attack") && multiEnabled ? { ownCleptors, attackers: coAttackers } : undefined),
-    [target, multiEnabled, ownCleptors, coAttackers]
-  );
-
   // Beim Angriffsflug wird nur in den letzten `roidTicks` Kampfticks geroidet.
   const roidTicks = target?.kind === "attack" ? Math.min(attackRoidDuration, duration) : duration;
 
-  const roidLoot = useMemo(
-    () => (roidMulti ? computeRoidLoot(targetMet, targetKris, roidTicks, roidMulti) : null),
-    [roidMulti, targetMet, targetKris, roidTicks]
-  );
+  // Automatisch berechnete Beute pro Roid-Tick, als ob wir alleine angreifen.
+  const autoLoot = useMemo(() => computeRoidLoot(targetMet, targetKris, roidTicks), [targetMet, targetKris, roidTicks]);
+  const submittedLootOverrides = trimRoidLootOverrides(lootOverrides, roidTicks);
 
-  function updateCoAttacker(index: number, patch: Partial<RoidCoAttacker>) {
-    setCoAttackers((prev) => prev.map((a, i) => (i === index ? { ...a, ...patch } : a)));
+  /** Setzt einen Tick-Wert manuell; gleich dem automatischen Wert = wieder automatisch. */
+  function setLootCell(index: number, res: "met" | "kris", value: number) {
+    setLootOverrides((prev) => {
+      const next = Array.from({ length: Math.max(prev.length, index + 1) }, (_, i) => prev[i] ?? { met: null, kris: null });
+      next[index] = { ...next[index], [res]: value === autoLoot[index]?.[res] ? null : value };
+      return next;
+    });
   }
 
   if (!target) return null;
@@ -627,7 +620,6 @@ export function PlanEntryDialog({
     if (target.kind === "roid") {
       if (targetMet <= 0 && targetKris <= 0) return false;
       if (duration < ROID_DURATION_MIN || duration > ROID_DURATION_MAX) return false;
-      if (multiEnabled && ownCleptors <= 0) return false;
       return !overlappingRoid;
     }
     if (target.kind === "catastrophe") {
@@ -635,7 +627,6 @@ export function PlanEntryDialog({
     }
     if (target.kind === "attack") {
       if (duration < ATTACK_DURATION_MIN || duration > ATTACK_DURATION_MAX) return false;
-      if (multiEnabled && ownCleptors <= 0) return false;
       return !overlappingRoid;
     }
     if (target.kind === "snapshot") {
@@ -674,7 +665,7 @@ export function PlanEntryDialog({
         targetMet: Math.max(0, targetMet),
         targetKris: Math.max(0, targetKris),
         duration,
-        multi: roidMulti,
+        lootOverrides: submittedLootOverrides,
       });
     } else if (target.kind === "attack") {
       onSubmit({
@@ -683,7 +674,7 @@ export function PlanEntryDialog({
         targetKris: Math.max(0, targetKris),
         duration,
         roidDuration: roidTicks,
-        multi: roidMulti,
+        lootOverrides: submittedLootOverrides,
         noReturn,
       });
     } else if (target.kind === "catastrophe") {
@@ -704,7 +695,7 @@ export function PlanEntryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={target.kind === "roid" || target.kind === "attack" ? "sm:max-w-xl" : "sm:max-w-md"}>
+      <DialogContent className={target.kind === "roid" || target.kind === "attack" ? "sm:max-w-2xl" : "sm:max-w-md"}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{mode === "edit" ? "Plan-Eintrag bearbeiten" : "Zum Plan hinzufügen"}</DialogDescription>
@@ -1136,86 +1127,15 @@ export function PlanEntryDialog({
                       />
                     </InputGroup>
                   </Field>
-                  {multiEnabled && (
-                    <Field className="w-32">
-                      <FieldLabel htmlFor="plan-roid-own-clep">Eigene Cleptoren</FieldLabel>
-                      <InputGroup>
-                        <InputGroupInput
-                          id="plan-roid-own-clep"
-                          type="number"
-                          min={0}
-                          value={ownCleptors}
-                          onChange={(e) => {
-                            const n = Number(e.target.value);
-                            if (!Number.isFinite(n)) return;
-                            setOwnCleptors(Math.max(0, Math.floor(n)));
-                          }}
-                          className="tabular-nums"
-                        />
-                      </InputGroup>
-                    </Field>
-                  )}
                 </div>
-                <div className="flex basis-full flex-col gap-2">
-                  <label className="flex items-center gap-2 text-xs">
-                    <Checkbox
-                      checked={multiEnabled}
-                      onCheckedChange={(checked) => {
-                        setMultiEnabled(checked);
-                        if (checked && coAttackers.length === 0) {
-                          setCoAttackers([{ startOffset: 0, duration: ROID_DEFAULT_DURATION, cleptors: 0 }]);
-                        }
-                      }}
-                    />
-                    Mehr als ein Angreifer
-                  </label>
-                  {multiEnabled && (
-                    <div className="flex flex-col gap-2">
-                      {coAttackers.length > 0 && (
-                        <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-x-2 gap-y-1 text-xs">
-                          <span />
-                          <span className="text-muted-foreground">Start (+Ticks)</span>
-                          <span className="text-muted-foreground">Dauer</span>
-                          <span className="text-muted-foreground">Cleptoren</span>
-                          <span />
-                          {coAttackers.map((a, i) => (
-                            <AttackerRow
-                              key={i}
-                              index={i}
-                              attacker={a}
-                              onChange={(patch) => updateCoAttacker(i, patch)}
-                              onRemove={() => setCoAttackers((prev) => prev.filter((_, j) => j !== i))}
-                            />
-                          ))}
-                        </div>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="self-start"
-                        onClick={() =>
-                          setCoAttackers((prev) => [...prev, { startOffset: 0, duration: ROID_DEFAULT_DURATION, cleptors: 0 }])
-                        }
-                      >
-                        <Plus data-icon="inline-start" />
-                        Angreifer
-                      </Button>
-                      {roidLoot && (
-                        <p className="text-xs text-muted-foreground tabular-nums">
-                          {ownCleptors <= 0 ? (
-                            <span className="text-amber-500">Eigene Cleptoren angeben.</span>
-                          ) : (
-                            <>
-                              Ich klaue <span className="font-medium text-foreground">{formatRoidShare(roidLoot)}</span> der erbeuteten Exen
-                              ({roidLoot.own.met} M / {roidLoot.own.kris} K von {roidLoot.total.met} M / {roidLoot.total.kris} K).
-                            </>
-                          )}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <RoidLootTable
+                  firstTick={roidStartTick}
+                  auto={autoLoot}
+                  overrides={lootOverrides}
+                  startCfg={startCfg}
+                  onChange={setLootCell}
+                  onReset={() => setLootOverrides([])}
+                />
               </>
             )}
 
@@ -1336,60 +1256,88 @@ function targetDuration(target: PlanEntryDialogTarget, duration: number, noRetur
   return 0;
 }
 
-function formatRoidShare(loot: ReturnType<typeof computeRoidLoot>): string {
-  const own = loot.own.met + loot.own.kris;
-  const total = loot.total.met + loot.total.kris;
-  if (total <= 0) return "0%";
-  return `${Math.round((own / total) * 100)}%`;
-}
-
-function AttackerRow({
-  index,
-  attacker,
+/** Beute pro Roid-Tick als horizontale Tabelle; jede Zelle lässt sich manuell überschreiben. */
+function RoidLootTable({
+  firstTick,
+  auto,
+  overrides,
+  startCfg,
   onChange,
-  onRemove,
+  onReset,
 }: {
-  index: number;
-  attacker: RoidCoAttacker;
-  onChange: (patch: Partial<RoidCoAttacker>) => void;
-  onRemove: () => void;
+  firstTick: number;
+  auto: { met: number; kris: number }[];
+  overrides: RoidLootOverride[];
+  startCfg: StartConfig;
+  onChange: (index: number, res: "met" | "kris", value: number) => void;
+  onReset: () => void;
 }) {
-  function numberInput(value: number, min: number, max: number | undefined, apply: (n: number) => void, label: string) {
+  const values = auto.map((loot, i) => ({
+    met: overrides[i]?.met ?? loot.met,
+    kris: overrides[i]?.kris ?? loot.kris,
+  }));
+  const total = values.reduce((sum, v) => ({ met: sum.met + v.met, kris: sum.kris + v.kris }), { met: 0, kris: 0 });
+  const hasOverrides = overrides.slice(0, auto.length).some((o) => o.met !== null || o.kris !== null);
+
+  function cell(i: number, res: "met" | "kris") {
+    const overridden = overrides[i]?.[res] != null;
     return (
-      <InputGroup>
-        <InputGroupInput
-          type="number"
-          min={min}
-          max={max}
-          value={value}
-          aria-label={label}
-          onChange={(e) => {
-            const n = Number(e.target.value);
-            if (!Number.isFinite(n)) return;
-            const clamped = Math.max(min, Math.floor(n));
-            apply(max === undefined ? clamped : Math.min(max, clamped));
-          }}
-          className="tabular-nums"
-        />
-      </InputGroup>
+      <Input
+        type="number"
+        min={0}
+        value={values[i][res]}
+        aria-label={`${res === "met" ? "Metall" : "Kristall"}-Exen Roid-Tick ${i + 1}`}
+        title={overridden ? `Manuell (automatisch: ${auto[i][res]})` : "Automatisch berechnet"}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          if (!Number.isFinite(n)) return;
+          onChange(i, res, Math.max(0, Math.floor(n)));
+        }}
+        className={cn("h-7 min-w-0 px-1 text-center tabular-nums", overridden && "border-amber-500 text-amber-500")}
+      />
     );
   }
+
   return (
-    <>
-      <span className="text-muted-foreground tabular-nums">#{index + 1}</span>
-      {numberInput(attacker.startOffset, 0, ROID_DURATION_MAX - 1, (n) => onChange({ startOffset: n }), `Angreifer ${index + 1} Start`)}
-      {numberInput(
-        attacker.duration,
-        ROID_DURATION_MIN,
-        ROID_DURATION_MAX,
-        (n) => onChange({ duration: n }),
-        `Angreifer ${index + 1} Dauer`
-      )}
-      {numberInput(attacker.cleptors, 0, undefined, (n) => onChange({ cleptors: n }), `Angreifer ${index + 1} Cleptoren`)}
-      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Angreifer ${index + 1} entfernen`} onClick={onRemove}>
-        <X />
-      </Button>
-    </>
+    <div className="flex basis-full flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium">Beute pro Tick</span>
+        <Button type="button" variant="ghost" size="sm" disabled={!hasOverrides} onClick={onReset}>
+          <RotateCcw data-icon="inline-start" />
+          Automatisch
+        </Button>
+      </div>
+      <div className="overflow-x-auto">
+        <div
+          className="grid items-center gap-1 text-xs"
+          style={{ gridTemplateColumns: `auto repeat(${auto.length}, minmax(3rem, 1fr)) auto` }}
+        >
+          <span />
+          {auto.map((_, i) => (
+            <span key={i} className="text-center text-muted-foreground tabular-nums" title={clockLabel(startCfg, firstTick + i)}>
+              T{firstTick + i}
+            </span>
+          ))}
+          <span className="pl-1 text-muted-foreground">Summe</span>
+
+          <span className="pr-1 text-muted-foreground">M-Exen</span>
+          {auto.map((_, i) => (
+            <div key={i}>{cell(i, "met")}</div>
+          ))}
+          <span className="pl-1 font-medium tabular-nums">{total.met}</span>
+
+          <span className="pr-1 text-muted-foreground">K-Exen</span>
+          {auto.map((_, i) => (
+            <div key={i}>{cell(i, "kris")}</div>
+          ))}
+          <span className="pl-1 font-medium tabular-nums">{total.kris}</span>
+        </div>
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        Automatisch berechnet für einen alleinigen Angriff. Bei mehreren Angreifern die Werte pro Tick anpassen (
+        <span className="text-amber-500">manuell</span>).
+      </p>
+    </div>
   );
 }
 

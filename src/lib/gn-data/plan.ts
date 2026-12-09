@@ -1,21 +1,11 @@
 import { defaultTemplate } from "@/lib/gn-data/plan-template/default.ts";
 import { empty } from "@/lib/gn-data/plan-template/empty.ts";
 
-/** Weiterer Angreifer beim Roid, relativ zum eigenen Angriffsbeginn. */
-export type RoidCoAttacker = {
-  /** Start relativ zum eigenen ersten Angriffs-Tick (0 = gleichzeitig). */
-  startOffset: number;
-  /** Anzahl Ticks, die dieser Angreifer mitroidet. */
-  duration: number;
-  /** Cleptoren dieses Angreifers zu seinem Start. */
-  cleptors: number;
-};
-
-export type RoidMulti = {
-  /** Eigene Cleptoren zu Angriffsbeginn. */
-  ownCleptors: number;
-  attackers: RoidCoAttacker[];
-};
+/**
+ * Manuell angepasste Beute pro Roid-Tick (Index 0 = erster Roid-Tick).
+ * `null` = automatisch berechneten Wert (alleiniger Angriff) übernehmen.
+ */
+export type RoidLootOverride = { met: number | null; kris: number | null };
 
 export type PlanEntry =
   | { id: string; kind: "tech"; name: string; startTick: number }
@@ -75,8 +65,8 @@ export type PlanEntry =
       targetKris: number;
       /** Anzahl Angriffs-Ticks (1–10). */
       duration: number;
-      /** Weitere Angreifer gleichzeitig: Beute wird anteilig nach Cleptoren aufgeteilt. */
-      multi?: RoidMulti;
+      /** Manuell angepasste Beute pro Roid-Tick; fehlt = alles automatisch. */
+      lootOverrides?: RoidLootOverride[];
     }
   /** Eigene Extraktoren verlieren (Katastrophe): 10% der eigenen Exen pro Tick. */
   | {
@@ -106,8 +96,8 @@ export type PlanEntry =
       targetMet: number;
       /** Opfer-Bestand Kristall-Exen zu Kampfbeginn (0 = kein Roid). */
       targetKris: number;
-      /** Weitere Angreifer gleichzeitig: Beute wird anteilig nach Cleptoren aufgeteilt. */
-      multi?: RoidMulti;
+      /** Manuell angepasste Beute pro Roid-Tick; fehlt = alles automatisch. */
+      lootOverrides?: RoidLootOverride[];
       /** Angriff endet nach dem Kampf (kein Rückflug). */
       noReturn?: boolean;
     }

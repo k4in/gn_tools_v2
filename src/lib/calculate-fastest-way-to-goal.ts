@@ -1,5 +1,5 @@
 import { getExtractorCost, getExtractorYield, getRequiredAsteroidAmount } from "@/lib/gn-data/extractor.ts";
-import { defaults, type PlanEntry, type RoidMulti } from "@/lib/gn-data/plan.ts";
+import { defaults, type PlanEntry, type RoidLootOverride } from "@/lib/gn-data/plan.ts";
 import { createQuestTracker, type QuestDef, type QuestReward } from "@/lib/gn-data/quests.ts";
 import { withUnitBuildBug } from "@/lib/gn-data/build-time-bug.ts";
 import { defenses as baseDefenses, type Defense } from "@/lib/gn-data/defense.ts";
@@ -581,119 +581,57 @@ export function findOverlappingRoid(
   );
 }
 
-/** Bereinigt die Mehrfach-Angreifer-Daten (z. B. aus localStorage/Import). */
-export function normalizeRoidMulti(raw: unknown): RoidMulti | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
-  const o = raw as { ownCleptors?: unknown; attackers?: unknown };
-  function int(v: unknown, min: number, max = Number.MAX_SAFE_INTEGER) {
-    return typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : min;
+/** Bereinigt manuell angepasste Roid-Beute (z. B. aus localStorage/Import). Leer = undefined. */
+export function normalizeRoidLootOverrides(raw: unknown): RoidLootOverride[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  function cell(v: unknown): number | null {
+    return typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : null;
   }
-  const attackers = Array.isArray(o.attackers)
-    ? o.attackers
-        .filter((a): a is Record<string, unknown> => !!a && typeof a === "object")
-        .map((a) => ({
-          startOffset: int(a.startOffset, 0, ROID_DURATION_MAX - 1),
-          duration: int(a.duration, ROID_DURATION_MIN, ROID_DURATION_MAX),
-          cleptors: int(a.cleptors, 0),
-        }))
-    : [];
-  return { ownCleptors: int(o.ownCleptors, 0), attackers };
+  const overrides = raw.slice(0, ROID_DURATION_MAX).map((o: unknown) => {
+    const r = o && typeof o === "object" ? (o as Record<string, unknown>) : {};
+    return { met: cell(r.met), kris: cell(r.kris) };
+  });
+  return trimRoidLootOverrides(overrides);
 }
 
-export type RoidLootPlan = {
-  /** Eigene Beute pro eigenem Angriffs-Tick. */
-  perTick: { met: number; kris: number }[];
-  own: { met: number; kris: number };
-  /** Beute aller Angreifer zusammen. */
-  total: { met: number; kris: number };
-};
+/** Kürzt auf `ticks` und entfernt leere Einträge am Ende; nichts übrig = undefined. */
+export function trimRoidLootOverrides(overrides: RoidLootOverride[], ticks = ROID_DURATION_MAX): RoidLootOverride[] | undefined {
+  const result = overrides.slice(0, ticks);
+  while (result.length > 0 && result[result.length - 1].met === null && result[result.length - 1].kris === null) result.pop();
+  return result.length > 0 ? result : undefined;
+}
+
+export type RoidTickLoot = { met: number; kris: number };
 
 /**
- * Rechnet einen Roid Tick für Tick durch. Pro Tick sind 10% der restlichen Ziel-Exen
- * (abgerundet) erbeutbar. Ohne `multi` bekommen wir alles (Cleptoren unbegrenzt).
- * Mit `multi` wird die Beute nach aktiven Cleptoren aufgeteilt; jeder Cleptor, der eine
- * Exe klaut, wird zerstört. Jeder Anteil wird kaufmännisch gerundet (im Spiel verifiziert:
- * 18263 vs. 12166 Cleptoren auf 701/947 Exen) — wir zuerst, dann die anderen Angreifer in
- * Reihenfolge, bis nichts mehr übrig ist.
+ * Rechnet einen Roid Tick für Tick durch, als ob wir alleine angreifen: Pro Tick sind
+ * 10% der restlichen Ziel-Exen (abgerundet) erbeutbar.
  */
-export function computeRoidLoot(targetMet: number, targetKris: number, duration: number, multi?: RoidMulti): RoidLootPlan {
+export function computeRoidLoot(targetMet: number, targetKris: number, duration: number): RoidTickLoot[] {
   let remMet = Math.max(0, Math.floor(targetMet));
   let remKris = Math.max(0, Math.floor(targetKris));
-  const ticks = clampRoidDuration(duration);
-  const perTick: { met: number; kris: number }[] = [];
-  const own = { met: 0, kris: 0 };
-  const total = { met: 0, kris: 0 };
-
-  // Index 0 = wir, danach die weiteren Angreifer.
-  const cleptors = multi ? [Math.max(0, multi.ownCleptors), ...multi.attackers.map((a) => Math.max(0, a.cleptors))] : [];
-
-  for (let i = 0; i < ticks; i++) {
+  const perTick: RoidTickLoot[] = [];
+  for (let i = 0; i < clampRoidDuration(duration); i++) {
     const stealMet = Math.floor(remMet * ROID_STEAL_RATE);
     const stealKris = Math.floor(remKris * ROID_STEAL_RATE);
-
-    if (!multi) {
-      perTick.push({ met: stealMet, kris: stealKris });
-      own.met += stealMet;
-      own.kris += stealKris;
-      total.met += stealMet;
-      total.kris += stealKris;
-      remMet -= stealMet;
-      remKris -= stealKris;
-      continue;
-    }
-
-    const active = cleptors.map((c, idx) => {
-      if (c <= 0) return 0;
-      if (idx === 0) return c;
-      const a = multi.attackers[idx - 1];
-      return i >= a.startOffset && i < a.startOffset + a.duration ? c : 0;
-    });
-    const sumCleptors = active.reduce((s, c) => s + c, 0);
-    const demand = stealMet + stealKris;
-    if (sumCleptors <= 0 || demand <= 0) {
-      perTick.push({ met: 0, kris: 0 });
-      continue;
-    }
-
-    // Zu wenige Cleptoren: Beute anteilig auf Metall/Kristall kürzen.
-    let poolMet = stealMet;
-    let poolKris = stealKris;
-    if (demand > sumCleptors) {
-      poolMet = Math.min(stealMet, Math.ceil((sumCleptors * stealMet) / demand));
-      poolKris = Math.min(stealKris, sumCleptors - poolMet);
-    }
-    const effMet = poolMet;
-    const effKris = poolKris;
-
-    const got = active.map((c) => {
-      if (c <= 0) return { met: 0, kris: 0 };
-      let m = Math.min(poolMet, Math.round((effMet * c) / sumCleptors));
-      let k = Math.min(poolKris, Math.round((effKris * c) / sumCleptors));
-      // Jeder Cleptor klaut höchstens eine Exe.
-      if (m + k > c) {
-        const over = m + k - c;
-        const cutKris = Math.min(k, over);
-        k -= cutKris;
-        m -= over - cutKris;
-      }
-      poolMet -= m;
-      poolKris -= k;
-      return { met: m, kris: k };
-    });
-
-    got.forEach((g, idx) => {
-      cleptors[idx] -= g.met + g.kris;
-      total.met += g.met;
-      total.kris += g.kris;
-    });
-    remMet -= effMet - poolMet;
-    remKris -= effKris - poolKris;
-    perTick.push(got[0]);
-    own.met += got[0].met;
-    own.kris += got[0].kris;
+    perTick.push({ met: stealMet, kris: stealKris });
+    remMet -= stealMet;
+    remKris -= stealKris;
   }
+  return perTick;
+}
 
-  return { perTick, own, total };
+/** Ersetzt die automatisch berechnete Beute pro Tick durch die manuellen Werte, wo gesetzt. */
+export function applyRoidLootOverrides(auto: RoidTickLoot[], overrides?: RoidLootOverride[]): RoidTickLoot[] {
+  return auto.map((loot, i) => ({
+    met: overrides?.[i]?.met ?? loot.met,
+    kris: overrides?.[i]?.kris ?? loot.kris,
+  }));
+}
+
+/** Beute pro Roid-Tick: alleiniger Angriff, mit manuellen Anpassungen. */
+export function resolveRoidLoot(targetMet: number, targetKris: number, duration: number, overrides?: RoidLootOverride[]): RoidTickLoot[] {
+  return applyRoidLootOverrides(computeRoidLoot(targetMet, targetKris, duration), overrides);
 }
 
 /**
@@ -1199,22 +1137,23 @@ function runSimulation(
         entryId: e.id,
         targetMet,
         targetKris,
-        loot: computeRoidLoot(targetMet, targetKris, e.duration, e.multi).perTick,
+        loot: resolveRoidLoot(targetMet, targetKris, e.duration, e.lootOverrides),
         desiredTick: e.startTick,
         duration: clampRoidDuration(e.duration),
         ticksDone: 0,
       });
     } else if (e.kind === "attack") {
-      // Angriff ohne Ziel-Exen beeinflusst die Simulation nicht.
+      // Angriff ohne Beute beeinflusst die Simulation nicht.
       const targetMet = Math.max(0, Math.floor(e.targetMet));
       const targetKris = Math.max(0, Math.floor(e.targetKris));
-      if (targetMet <= 0 && targetKris <= 0) continue;
       const roidDuration = clampAttackRoidDuration(e.roidDuration, e.duration);
+      const loot = resolveRoidLoot(targetMet, targetKris, roidDuration, e.lootOverrides);
+      if (!loot.some((l) => l.met > 0 || l.kris > 0)) continue;
       pendingRoids.push({
         entryId: e.id,
         targetMet,
         targetKris,
-        loot: computeRoidLoot(targetMet, targetKris, roidDuration, e.multi).perTick,
+        loot,
         desiredTick: attackRoidStartTick(e.startTick, e.duration, e.roidDuration),
         duration: roidDuration,
         ticksDone: 0,
