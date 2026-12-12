@@ -1,17 +1,10 @@
 import { getExtractorCost, getExtractorYield, getRequiredAsteroidAmount } from "@/lib/gn-data/extractor.ts";
 import { defaults, type PlanEntry, type RoidLootOverride } from "@/lib/gn-data/plan.ts";
 import { createQuestTracker, type QuestDef, type QuestReward } from "@/lib/gn-data/quests.ts";
-import { withUnitBuildBug } from "@/lib/gn-data/build-time-bug.ts";
-import { defenses as baseDefenses, type Defense } from "@/lib/gn-data/defense.ts";
-import { ships as baseShips, type Ship } from "@/lib/gn-data/ships.ts";
+import { defenses, type Defense } from "@/lib/gn-data/defense.ts";
+import { ships, type Ship } from "@/lib/gn-data/ships.ts";
 import { techtree, type TechTreeEntry } from "@/lib/gn-data/techtree.ts";
-import { utilities as baseUtilities, type Utility } from "@/lib/gn-data/utility.ts";
-
-// Spiel-Bug: Einheiten und Scan-Items bauen 1 Tick länger (siehe build-time-bug.ts).
-// Asteroiden sind sofort da und bleiben ausgenommen.
-const ships = baseShips.map(withUnitBuildBug);
-const defenses = baseDefenses.map(withUnitBuildBug);
-const utilities = baseUtilities.map((u) => (u.name === "Asteroid" ? u : withUnitBuildBug(u)));
+import { utilities, type Utility } from "@/lib/gn-data/utility.ts";
 
 /** @deprecated use startCfg.tick_minutes / defaults.tick_minutes */
 export const TICK_MINUTES = defaults.tick_minutes;
@@ -1937,6 +1930,10 @@ function runSimulation(
     noteFinishedRecon(finishedJobs);
     noteFinishedUnits(finishedJobs);
 
+    // TODO(nächste Spielrunde): Das müssen wir zur nächsten Runde fixen!
+    // Minen liefern wegen eines Spiel-Bugs erst ab dem Tick nach Fertigstellung.
+    // Sobald der Bug im Spiel behoben ist, wieder auf "liefern im Fertigstellungs-Tick"
+    // umstellen (wie Koloniezentrum) und info.md anpassen.
     // Mines produce from the tick after finish. Koloniezentrum is the exception:
     // it already yields on the finish tick (21:30 done → 21:30 resources).
     const producing = new Set(
