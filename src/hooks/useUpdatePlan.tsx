@@ -17,6 +17,7 @@ export function useUpdatePlan() {
               ...(patch.entries ? { entries: patch.entries } : {}),
               ...(patch.planVersion !== undefined ? { planVersion: patch.planVersion } : {}),
               ...(patch.taxes ? { taxes: patch.taxes } : {}),
+              ...(patch.extractorBonus ? { extractorBonus: patch.extractorBonus } : {}),
               ...(patch.ignoreNonTechDeps !== undefined ? { ignoreNonTechDeps: patch.ignoreNonTechDeps } : {}),
               ...(patch.settings ? { settings: patch.settings } : {}),
             }

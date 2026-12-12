@@ -1,6 +1,11 @@
 import { ConvexError, type Infer } from "convex/values";
 
-import { type planEntryValidator, type planSettingsValidator, type taxSegmentValidator } from "./validators.ts";
+import {
+  type extractorBonusValidator,
+  type planEntryValidator,
+  type planSettingsValidator,
+  type taxSegmentValidator,
+} from "./validators.ts";
 
 const MAX_PLAN_ENTRIES = 1000;
 const MAX_TAX_SEGMENTS = 200;
@@ -16,6 +21,14 @@ export function assertPlanEntries(entries: Infer<typeof planEntryValidator>[]) {
 export function assertTaxes(taxes: Infer<typeof taxSegmentValidator>[]) {
   if (taxes.length > MAX_TAX_SEGMENTS) {
     throw new ConvexError(`Höchstens ${MAX_TAX_SEGMENTS} Steuer-Abschnitte.`);
+  }
+}
+
+export function assertExtractorBonus(bonus: Infer<typeof extractorBonusValidator>) {
+  for (const tick of [bonus.p2, bonus.p4, bonus.p6]) {
+    if (!Number.isInteger(tick) || tick < 0) {
+      throw new ConvexError("Extraktor-Bonus: Tick muss eine ganze Zahl ab 0 sein.");
+    }
   }
 }
 

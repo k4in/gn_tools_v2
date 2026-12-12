@@ -8,7 +8,13 @@ import { CircleDot, Crosshair, Link2, Unlink } from "lucide-react";
 import { type PlanEntry } from "@/lib/gn-data/plan.ts";
 
 // Lib/Utils
-import { type ExtractorSlotShortage, type Job, type TaxSegment, type TickSnapshot } from "@/lib/calculate-fastest-way-to-goal.ts";
+import {
+  type ExtractorBonus,
+  type ExtractorSlotShortage,
+  type Job,
+  type TaxSegment,
+  type TickSnapshot,
+} from "@/lib/calculate-fastest-way-to-goal.ts";
 import { historyRangeStart, type HistoryWindow } from "@/lib/history-window.ts";
 
 // Shadcn components
@@ -19,6 +25,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/shadcn/too
 
 // Components
 import { ExportPlanDialog } from "@/components/export-plan-dialog.tsx";
+import { ExtractorBonusDialog } from "@/components/extractor-bonus-dialog.tsx";
 import { ImportPlanDialog } from "@/components/import-plan-dialog.tsx";
 import { ActionPlan } from "@/components/overview/actionplan.tsx";
 import { Protocol } from "@/components/overview/protocol.tsx";
@@ -56,6 +63,8 @@ export type OverviewProps = {
   ignoreNonTechDeps?: boolean;
   onIgnoreNonTechDepsChange?: (next: boolean) => void;
   onApplyTaxes?: (taxes: TaxSegment[]) => void;
+  extractorBonus?: ExtractorBonus;
+  onApplyExtractorBonus?: (bonus: ExtractorBonus) => void;
   isLivePlan?: boolean;
   onSetLivePlan?: () => void;
   inspectTick?: number | null;
@@ -86,6 +95,8 @@ export function Overview({
   ignoreNonTechDeps = false,
   onIgnoreNonTechDepsChange,
   onApplyTaxes,
+  extractorBonus,
+  onApplyExtractorBonus,
   isLivePlan = false,
   onSetLivePlan,
   inspectTick = null,
@@ -119,6 +130,10 @@ export function Overview({
             </TabsList>
             <QuestsDialog ticks={logTicks} currentTick={currentTick} />
             {onApplyTaxes && <TaxesDialog taxes={taxes} currentTick={currentTick} onApply={onApplyTaxes} />}
+            {onApplyExtractorBonus && (
+              <ExtractorBonusDialog bonus={extractorBonus} currentTick={currentTick} onApply={onApplyExtractorBonus} />
+            )}
+            <Separator orientation="vertical" className="my-2" />
             {onAddSnapshot && (
               <Button type="button" variant="outline" onClick={onAddSnapshot}>
                 <Crosshair data-icon="inline-start" />

@@ -95,6 +95,13 @@ export const taxSegmentValidator = v.object({
   kris: v.number(),
 });
 
+/** Ab welchem Tick +2/+4/+6% Extraktor-Ertrag gesetzt sind; 0 = nicht aktiv. */
+export const extractorBonusValidator = v.object({
+  p2: v.number(),
+  p4: v.number(),
+  p6: v.number(),
+});
+
 export const planSettingsValidator = v.object({
   /** `YYYY-MM-DD`; `null` = Tick 0 ist heute 00:00. */
   startDate: v.union(v.string(), v.null()),
@@ -115,6 +122,8 @@ export const planFields = {
   /** Fehlt bei Plänen von vor Version 2; die werden im Client migriert. */
   planVersion: v.optional(v.number()),
   taxes: v.array(taxSegmentValidator),
+  /** Fehlt bei älteren Plänen: dann ist kein Extraktor-Bonus aktiv. */
+  extractorBonus: v.optional(extractorBonusValidator),
   /** Quereinstieg: fehlende Voraussetzungen bei Einheiten und Wirtschaft ignorieren. */
   ignoreNonTechDeps: v.boolean(),
   settings: planSettingsValidator,

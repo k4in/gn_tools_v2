@@ -10,7 +10,9 @@ import {
   migrateLegacyStartTicks,
   newPlanEntryId,
   normalizeRoidLootOverrides,
+  normalizeExtractorBonus,
   normalizeTaxes,
+  type ExtractorBonus,
   type StartConfig,
   type TaxSegment,
 } from "@/lib/calculate-fastest-way-to-goal.ts";
@@ -208,6 +210,8 @@ export type ImportedPlan = {
   /** Fehlt in Exporten von vor Version 2: dann müssen die Einträge migriert werden. */
   planVersion?: number;
   taxes: TaxSegment[];
+  /** Fehlt in älteren Exporten: dann bleibt der Wert des Slots. */
+  extractorBonus?: ExtractorBonus;
   /** Fehlt in Legacy-Exporten: dann bleibt der Wert des Slots. */
   ignoreNonTechDeps?: boolean;
   /** Fehlt in Legacy-Exporten: dann bleiben die Einstellungen des Slots. */
@@ -252,6 +256,7 @@ export function parseImportedPlan(text: string, currentSettings: PlanSettings): 
     entries,
     ...(isFiniteNumber(obj?.planVersion) ? { planVersion: obj.planVersion } : {}),
     taxes: normalizeTaxes(obj?.taxes),
+    ...(obj?.extractorBonus !== undefined ? { extractorBonus: normalizeExtractorBonus(obj.extractorBonus) } : {}),
     ...(typeof obj?.ignoreNonTechDeps === "boolean" ? { ignoreNonTechDeps: obj.ignoreNonTechDeps } : {}),
     ...(obj?.settings !== undefined ? { settings: parsePlanSettings(obj.settings, currentSettings) } : {}),
   };
@@ -264,6 +269,7 @@ export function planExportJson(plan: StoredPlan): string {
       plan: plan.entries,
       planVersion: plan.planVersion,
       taxes: plan.taxes,
+      extractorBonus: plan.extractorBonus,
       ignoreNonTechDeps: plan.ignoreNonTechDeps,
       settings: plan.settings,
     },
@@ -304,6 +310,7 @@ function rawConfigFromPlan(plan: StoredPlan, today: string): StartConfig {
     round_end_tick: defaults.round_end_tick,
     starting_resources: { ...defaults.starting_resources },
     taxes: plan.taxes,
+    extractor_bonus: normalizeExtractorBonus(plan.extractorBonus),
     ignore_non_tech_deps: plan.ignoreNonTechDeps,
     plan: plan.entries,
   };

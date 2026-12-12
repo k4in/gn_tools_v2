@@ -982,11 +982,13 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
       entries: result.entries,
       planVersion: result.planVersion,
       taxes: result.taxes,
+      extractorBonus: result.extractorBonus ?? current.extractorBonus,
       settings: result.settings ?? current.settings,
     };
     savePlan({
       entries: configFromPlan(imported, today).plan,
       taxes: result.taxes,
+      ...(result.extractorBonus ? { extractorBonus: result.extractorBonus } : {}),
       ...(result.ignoreNonTechDeps !== undefined ? { ignoreNonTechDeps: result.ignoreNonTechDeps } : {}),
       ...(result.settings ? { settings: result.settings } : {}),
     });
@@ -1062,6 +1064,8 @@ function Planner({ userKey, plans, viewId, liveSlot }: PlannerProps) {
               ignoreNonTechDeps={startCfg.ignore_non_tech_deps}
               onIgnoreNonTechDepsChange={(ignoreNonTechDeps) => savePlan({ ignoreNonTechDeps })}
               onApplyTaxes={(taxes) => savePlan({ taxes })}
+              extractorBonus={startCfg.extractor_bonus}
+              onApplyExtractorBonus={(extractorBonus) => savePlan({ extractorBonus })}
               isLivePlan={liveSlot === activeSlot}
               onSetLivePlan={() => {
                 void setLiveSlot({ key: userKey, slot: activeSlot }).catch(logMutationError);

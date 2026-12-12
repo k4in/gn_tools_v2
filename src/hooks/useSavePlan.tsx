@@ -8,6 +8,7 @@ import { useUpdatePlan } from "@/hooks/useUpdatePlan.tsx";
 export type PlanPatch = {
   entries?: PlanEntry[];
   taxes?: StoredPlan["taxes"];
+  extractorBonus?: StoredPlan["extractorBonus"];
   ignoreNonTechDeps?: boolean;
   settings?: PlanSettings;
 };

@@ -1,5 +1,5 @@
 import { getExtractorYield } from "@/lib/gn-data/extractor.ts";
-import { taxRatesAt, type TaxSegment } from "@/lib/calculate-fastest-way-to-goal.ts";
+import { extractorBonusAt, taxRatesAt, type ExtractorBonus, type TaxSegment } from "@/lib/calculate-fastest-way-to-goal.ts";
 
 export type AttackInput = {
   capturedExtractors: number;
@@ -16,12 +16,13 @@ export type AttackProfitResult = {
 };
 
 /**
- * Netto-Ertrag von Extraktoren pro Tick. Für Extraktoren zählt nur die Gesamtzahl, daher wird ihr
- * Ertrag mit dem Mittel aus Met- und Kris-Steuer belegt.
+ * Netto-Ertrag von Extraktoren pro Tick inkl. Extraktor-Bonus. Für Extraktoren zählt nur die
+ * Gesamtzahl, daher wird ihr Ertrag mit dem Mittel aus Met- und Kris-Steuer belegt.
  */
-function netExtractorIncome(extractors: number, taxes: TaxSegment[], tick: number): number {
+function netExtractorIncome(extractors: number, taxes: TaxSegment[], bonus: ExtractorBonus | undefined, tick: number): number {
   const tax = taxRatesAt(taxes, tick);
-  return (getExtractorYield(extractors) * (100 - (tax.met + tax.kris) / 2)) / 100;
+  const gross = (getExtractorYield(extractors) * (100 + extractorBonusAt(bonus, tick))) / 100;
+  return (gross * (100 - (tax.met + tax.kris) / 2)) / 100;
 }
 
 /**
@@ -36,7 +37,8 @@ export function calculateAttackProfit(
   taxes: TaxSegment[],
   input: AttackInput,
   milestoneTicks: number[],
-  horizonTicks: number
+  horizonTicks: number,
+  extractorBonus?: ExtractorBonus
 ): AttackProfitResult {
   const captured = Math.max(0, Math.floor(input.capturedExtractors));
   const loss = captured * Math.max(0, input.costPerExtractor);
@@ -48,7 +50,7 @@ export function calculateAttackProfit(
   const gainsAt: (number | null)[] = ticksToMilestones.map(() => null);
 
   for (let k = 1; k <= Math.max(horizonTicks, lastMilestone); k++) {
-    gain += netExtractorIncome(captured, taxes, fromTick + k);
+    gain += netExtractorIncome(captured, taxes, extractorBonus, fromTick + k);
     if (breakEvenTicks === null && gain >= 0) breakEvenTicks = k;
     ticksToMilestones.forEach((ticks, i) => {
       if (ticks === k) gainsAt[i] = gain;

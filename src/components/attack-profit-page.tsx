@@ -312,10 +312,11 @@ function AttackProfit({ plan, planId }: AttackProfitProps) {
         taxes,
         { capturedExtractors: parseAmount(row.capturedExtractors), costPerExtractor: parseAmount(row.costPerExtractor) },
         gainTicks,
-        horizon
+        horizon,
+        cfg.extractor_bonus
       )
     );
-  }, [currentTick, taxes, draft.rows, perDay, gainTicks]);
+  }, [currentTick, taxes, draft.rows, perDay, gainTicks, cfg.extractor_bonus]);
 
   const tax = taxRatesAt(taxes, currentTick + 1);
 

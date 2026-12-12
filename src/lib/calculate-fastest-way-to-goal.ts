@@ -51,6 +51,57 @@ export type TaxSegment = {
   kris: number;
 };
 
+/** Stufen des zusätzlichen Rohstoffgewinns von Extraktoren in Prozent. */
+export const EXTRACTOR_BONUS_LEVELS = [2, 4, 6] as const;
+
+export type ExtractorBonusLevel = (typeof EXTRACTOR_BONUS_LEVELS)[number];
+
+/**
+ * Ab welchem Tick die Extraktor-Boni gesetzt sind; 0 = nicht aktiv. Wie bei Steuern greift ein Bonus
+ * erst ab dem Einkommen des Folgeticks. 0% gilt immer ab Rundenstart.
+ */
+export type ExtractorBonus = {
+  p2: number;
+  p4: number;
+  p6: number;
+};
+
+export const NO_EXTRACTOR_BONUS: ExtractorBonus = { p2: 0, p4: 0, p6: 0 };
+
+export function extractorBonusTick(bonus: ExtractorBonus, level: ExtractorBonusLevel): number {
+  return level === 2 ? bonus.p2 : level === 4 ? bonus.p4 : bonus.p6;
+}
+
+export function normalizeExtractorBonus(raw: unknown): ExtractorBonus {
+  if (!raw || typeof raw !== "object") return NO_EXTRACTOR_BONUS;
+  const o = raw as Record<string, unknown>;
+  function tickOf(value: unknown) {
+    return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  }
+  return { p2: tickOf(o.p2), p4: tickOf(o.p4), p6: tickOf(o.p6) };
+}
+
+/** Extraktor-Bonus in Prozent für das Einkommen an `tick`: die höchste bereits greifende Stufe. */
+export function extractorBonusAt(bonus: ExtractorBonus | undefined, tick: number): number {
+  if (!bonus) return 0;
+  let current = 0;
+  for (const level of EXTRACTOR_BONUS_LEVELS) {
+    const from = extractorBonusTick(bonus, level);
+    if (from > 0 && from < tick) current = Math.max(current, level);
+  }
+  return current;
+}
+
+/** Extraktor-Einkommen inkl. Bonus an `tick` (vor Steuern). */
+export function boostedExtractorIncome(gross: Res, bonus: ExtractorBonus | undefined, tick: number): Res {
+  const percent = extractorBonusAt(bonus, tick);
+  if (percent === 0) return gross;
+  return {
+    met: Math.floor((gross.met * (100 + percent)) / 100),
+    kris: Math.floor((gross.kris * (100 + percent)) / 100),
+  };
+}
+
 export type StartConfig = {
   start_time: string;
   start_date: string;
@@ -63,6 +114,8 @@ export type StartConfig = {
   starting_resources: { metall: number; kristall: number };
   /** Steuer-Abschnitte; Tick 0 ist immer 0%/0%. */
   taxes: TaxSegment[];
+  /** Zusätzlicher Rohstoffgewinn von Extraktoren; fehlt = nicht aktiv. */
+  extractor_bonus?: ExtractorBonus;
   /** Quereinstieg: fehlende Voraussetzungen nur bei Gebäuden/Forschung markieren. */
   ignore_non_tech_deps?: boolean;
   plan: PlanEntry[];
@@ -107,11 +160,29 @@ export function taxedIncome(gross: Res, taxes: TaxSegment[] | undefined, tick: n
   };
 }
 
-function projectWithIncome(start: Res, fromTick: number, toTick: number, grossIncome: Res, taxes: TaxSegment[] | undefined): Res {
+/** Einkommen aus Minen und Extraktoren getrennt, weil der Extraktor-Bonus nur auf Extraktoren wirkt. */
+type SteadyIncome = { mine: Res; extractors: Res };
+
+// TODO(prüfen): Reihenfolge Extraktor-Bonus vs. Steuern im Spiel verifizieren. Aktuell: erst Bonus
+// (abgerundet), dann Steuern auf die Summe aus Minen und Extraktoren (aufgerundet). Unterschiede entstehen
+// nur durchs Runden (max. 1 Rohstoff pro Tick). Gilt auch für den Simulations-Tick (boostedExtractorIncome
+// vor taxedIncome) und attack-profit.ts.
+function netIncomeAt(income: SteadyIncome, startCfg: Pick<StartConfig, "taxes" | "extractor_bonus">, tick: number): Res {
+  const ext = boostedExtractorIncome(income.extractors, startCfg.extractor_bonus, tick);
+  return taxedIncome({ met: income.mine.met + ext.met, kris: income.mine.kris + ext.kris }, startCfg.taxes, tick);
+}
+
+function projectWithIncome(
+  start: Res,
+  fromTick: number,
+  toTick: number,
+  income: SteadyIncome,
+  startCfg: Pick<StartConfig, "taxes" | "extractor_bonus">
+): Res {
   let met = start.met;
   let kris = start.kris;
   for (let t = fromTick + 1; t <= toTick; t++) {
-    const net = taxedIncome(grossIncome, taxes, t);
+    const net = netIncomeAt(income, startCfg, t);
     met += net.met;
     kris += net.kris;
   }
@@ -1943,7 +2014,7 @@ function runSimulation(
       })
     );
     const mineIncome = incomeFrom(producing);
-    const extIncome = slottedStats().income;
+    const extIncome = boostedExtractorIncome(slottedStats().income, startCfg.extractor_bonus, t);
     const income = taxedIncome(
       {
         met: mineIncome.met + extIncome.met,
@@ -2092,17 +2163,19 @@ export function migrateLegacyStartTicks(startCfg: StartConfig): PlanEntry[] {
   });
 }
 
-function estimateSteadyIncome(plan: PlanResult): Res {
+function estimateSteadyIncome(plan: PlanResult): SteadyIncome {
   const completed = new Set(
     plan.steps
       .filter((s) => s.type === "building" || s.type === "research")
       .filter((s) => s.endTick <= plan.finishTick)
       .map((s) => s.name)
   );
-  const mine = incomeFrom(completed);
   return {
-    met: mine.met + plan.extractorsMetProducing * EXTRACTOR_INCOME_PER_UNIT,
-    kris: mine.kris + plan.extractorsKrisProducing * EXTRACTOR_INCOME_PER_UNIT,
+    mine: incomeFrom(completed),
+    extractors: {
+      met: plan.extractorsMetProducing * EXTRACTOR_INCOME_PER_UNIT,
+      kris: plan.extractorsKrisProducing * EXTRACTOR_INCOME_PER_UNIT,
+    },
   };
 }
 
@@ -2151,7 +2224,7 @@ function spendableAt(plan: PlanResult, startCfg: StartConfig, tick: number): Res
   if (index < 0 || !last) return { met: plan.finalRes.met, kris: plan.finalRes.kris };
   if (tick > last.tick) {
     // Nach dem Simulationsende wächst das Konto nur noch.
-    return projectWithIncome(plan.finalRes, last.tick, tick, estimateSteadyIncome(plan), startCfg.taxes);
+    return projectWithIncome(plan.finalRes, last.tick, tick, estimateSteadyIncome(plan), startCfg);
   }
   return spendableByIndex(plan)[index]!;
 }
@@ -2169,7 +2242,7 @@ function earliestSpendableTick(plan: PlanResult, startCfg: StartConfig, cost: Re
   let met = plan.finalRes.met;
   let kris = plan.finalRes.kris;
   for (let t = (last?.tick ?? 0) + 1; t <= maxTicksOf(startCfg); t++) {
-    const net = taxedIncome(steady, startCfg.taxes, t);
+    const net = netIncomeAt(steady, startCfg, t);
     met += net.met;
     kris += net.kris;
     if (t >= notBefore && met >= cost.met && kris >= cost.kris) return t;
@@ -2280,7 +2353,7 @@ export function getResourcesAtTick(
     extractorsMet: plan.extractorsMet,
     extractorsKris: plan.extractorsKris,
   };
-  const projected = projectWithIncome({ met: base.met, kris: base.kris }, base.tick, tick, estimateSteadyIncome(plan), startCfg.taxes);
+  const projected = projectWithIncome({ met: base.met, kris: base.kris }, base.tick, tick, estimateSteadyIncome(plan), startCfg);
   return {
     met: projected.met,
     kris: projected.kris,
