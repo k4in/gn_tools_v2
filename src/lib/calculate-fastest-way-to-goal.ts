@@ -159,21 +159,20 @@ export function taxRatesAt(taxes: TaxSegment[] | undefined, tick: number): { met
   return current;
 }
 
+/** Einkommen nach Steuern; das Spiel rundet kaufmännisch (87.170,02 → 87.170; 65.798,98 → 65.799). */
 export function taxedIncome(gross: Res, taxes: TaxSegment[] | undefined, tick: number): Res {
   const tax = taxRatesAt(taxes, tick);
   return {
-    met: Math.ceil((gross.met * (100 - tax.met)) / 100),
-    kris: Math.ceil((gross.kris * (100 - tax.kris)) / 100),
+    met: Math.round((gross.met * (100 - tax.met)) / 100),
+    kris: Math.round((gross.kris * (100 - tax.kris)) / 100),
   };
 }
 
 /** Einkommen aus Minen und Extraktoren getrennt, weil der Extraktor-Bonus nur auf Extraktoren wirkt. */
 type SteadyIncome = { mine: Res; extractors: Res };
 
-// TODO(prüfen): Reihenfolge Extraktor-Bonus vs. Steuern im Spiel verifizieren. Aktuell: erst Bonus
-// (abgerundet), dann Steuern auf die Summe aus Minen und Extraktoren (aufgerundet). Unterschiede entstehen
-// nur durchs Runden (max. 1 Rohstoff pro Tick). Gilt auch für den Simulations-Tick (boostedExtractorIncome
-// vor taxedIncome) und attack-profit.ts.
+// Reihenfolge wie im Spiel: erst Bonus auf die Extraktoren, dann Steuern auf die Summe aus Minen und
+// Extraktoren. Gilt auch für den Simulations-Tick (boostedExtractorIncome vor taxedIncome).
 function netIncomeAt(income: SteadyIncome, startCfg: Pick<StartConfig, "taxes" | "extractor_bonus">, tick: number): Res {
   const ext = boostedExtractorIncome(income.extractors, startCfg.extractor_bonus, tick);
   return taxedIncome({ met: income.mine.met + ext.met, kris: income.mine.kris + ext.kris }, startCfg.taxes, tick);
